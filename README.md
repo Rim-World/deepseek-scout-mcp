@@ -1,12 +1,12 @@
 # DeepSeek Scout MCP
 
 ![Python](https://img.shields.io/badge/python-3.12%2B-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+![License](https://img.shields.io/badge/license-MIT%20%2B%20MITNC--1.0-orange)
 ![MCP](https://img.shields.io/badge/MCP-stdio-2f6feb)
 
 把 [DeepSeek 的网页搜索与网页抓取接口](https://api-docs.deepseek.com/zh-cn/guides/search) 封装成 MCP 工具，让任何支持 MCP 的客户端（Claude Desktop、Cursor、魔搭社区等）直接获得**联网搜索**与**网页抓取**能力。
 
-本仓库是 [`weigu77/deepseek-scout-mcp`](https://github.com/weigu77/deepseek-scout-mcp) 的 fork，当前版本 **0.1.11**。在原项目基础上增加了调用限流、取消传播、总时限与响应大小上限，以及面向 DSH 官方风格的紧凑搜索返回。安装和反馈以本仓库为准。
+本仓库是 [`weigu77/deepseek-scout-mcp`](https://github.com/weigu77/deepseek-scout-mcp) 的 fork，当前版本 **0.1.11**。在原项目基础上增加了调用限流、取消传播、总时限与响应大小上限，与DSH官方相同的去除无用内容、截断固定长度摘要并允许查看原文的设计（实测多场景与官方结果完全一致，compact模式上限默认10条）。安装和反馈以本仓库为准。
 
 底层是 DeepSeek 自研搜索引擎 —— 长期为 DeepSeek 网页端与 API 端提供搜索能力，每天稳定处理全球数亿次搜索请求。
 
@@ -261,4 +261,13 @@ async with MCPAdapter(target=client) as adapter:
 - [GitHub 仓库](https://github.com/Rim-World/deepseek-scout-mcp) · [问题反馈](https://github.com/Rim-World/deepseek-scout-mcp/issues) · [原项目](https://github.com/weigu77/deepseek-scout-mcp)
 - [MCP 协议](https://modelcontextprotocol.io) · [FastMCP](https://github.com/jlowin/fastmcp)
 
-原项目作者 `weigu77`，MIT 许可，许可证见 [LICENSE](LICENSE)。
+## 许可与署名
+
+本仓库保留原项目的完整提交历史，采用分层许可声明。
+
+- **继承的上游内容**：`weigu77/deepseek-scout-mcp` 的原始代码、测试与文档版权归 `weigu77` 所有，继续按 MIT 许可提供。完整条款与原始版权声明见 [LICENSE](LICENSE)，修改或再分发时须保留该声明与许可全文。
+- **本 fork 的原创新增内容**：由 `Rim-World` 新增的代码、测试与文档采用 MITNC-1.0，版权归 `Rim-World` 所有。完整条款见 [LICENSE-MITNC-1.0](LICENSE-MITNC-1.0)。MITNC-1.0 允许修改、再分发和商业使用，但排除 Anthropic 及其关联方，并要求再分发与衍生作品继续遵守排除条款。
+- **历史版本**：`v0.1.11` 及更早的已发布版本仍按随附的 MIT 许可提供。已授予的 MIT 权利不因后续版本更改许可而失效；任何取得这些版本的人仍可按 MIT 使用和再分发。
+- **第三方依赖**：保留各自许可，不属于上述重新许可范围。
+
+MITNC-1.0 是自定义的 source-available 许可，不是 OSI 认可的开源许可。
