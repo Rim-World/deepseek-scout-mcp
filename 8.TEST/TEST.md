@@ -8,7 +8,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `CI-CD/check_repository.py` | 本地手动与 GitHub Actions 运行的结构、唯一源码树、版本、AST 网络边界、Markdown 本地链接、文档事实、敏感信息扫描与产物登记门禁；不随版本清理 |
+| `CI-CD/check_repository.py` | 本地手动与 GitHub Actions 运行的结构、唯一源码树、版本、AST 网络边界、Markdown 本地链接、文档事实、敏感信息扫描与产物登记门禁；不随版本清理。本地模式额外核对被忽略的本地目录与 prompt 快照；检测到 `GITHUB_ACTIONS=true` 时只用全新克隆可复现的内容检查，不把应忽略目录缺失误判为失败 |
 
 运行：在项目根目录执行 `python 8.TEST/CI-CD/check_repository.py`。
 

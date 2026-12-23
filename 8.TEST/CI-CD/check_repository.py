@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -15,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_VERSION = "0.1.9"
 ERRORS: list[str] = []
 CHECKS = 0
+# GitHub Actions checks a fresh clone, which intentionally lacks ignored local material.
+CI_MODE = os.environ.get("GITHUB_ACTIONS", "").lower() == "true"
 BINARY_SUFFIXES = {
     ".whl",
     ".gz",
@@ -118,10 +121,11 @@ def check_structure(candidates: set[str]) -> None:
         path = ROOT / relative
         check(path.exists() and path.stat().st_size > 0, f"required file is empty or absent on disk: {relative}")
 
-    for local_dir in ("1.PRD/用户prompt", "PRIVACY", "TMP"):
-        check((ROOT / local_dir).is_dir(), f"local ignored directory is missing: {local_dir}")
-    prompt = ROOT / "1.PRD/用户prompt/0001.md"
-    check(prompt.is_file() and prompt.stat().st_size > 0, "current prompt snapshot 0001.md is missing")
+    if not CI_MODE:
+        for local_dir in ("1.PRD/用户prompt", "PRIVACY", "TMP"):
+            check((ROOT / local_dir).is_dir(), f"local ignored directory is missing: {local_dir}")
+        prompt = ROOT / "1.PRD/用户prompt/0001.md"
+        check(prompt.is_file() and prompt.stat().st_size > 0, "current prompt snapshot 0001.md is missing")
 
     for forbidden in ("1.PRD/用户prompt/", "PRIVACY/", "TMP/"):
         leaked = sorted(item for item in candidates if item.startswith(forbidden))
@@ -363,7 +367,8 @@ def main() -> int:
         for error in ERRORS:
             print(f"- {error}")
         return 1
-    print(f"PASS: {CHECKS} repository checks passed")
+    mode = "CI fresh-clone" if CI_MODE else "local complete"
+    print(f"PASS: {CHECKS} repository checks passed ({mode} mode)")
     return 0
 
 

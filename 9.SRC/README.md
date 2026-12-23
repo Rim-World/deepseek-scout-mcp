@@ -185,6 +185,8 @@ uv run pytest -q
 python 8.TEST/CI-CD/check_repository.py
 ```
 
+门禁在本地运行时还会核对被忽略的 prompt、PRIVACY、TMP 目录与当前 prompt 快照；在 GitHub Actions 的全新克隆中只核对可由 Git 内容复现的规则，两类环境都会检查候选文件与构建产物不含被排除的本地材料。
+
 项目的需求、计划、原始审计、ADR、设计、规格、历史版本日志、测试登记与产物分别见根目录 `1.PRD` 至 `10.OUTPUT`。规范性契约见 [SPEC 索引](../6.SPEC/SPEC.md)，原始审计见 [0.1.8 审阅与实测报告](../3.DOCS/001-R-0.1.8原始版本审阅与实测报告.md)，测试登记见 [TEST.md](../8.TEST/TEST.md)，构建产物见 [OUTPUT.md](../10.OUTPUT/OUTPUT.md)。
 
 ## 许可与来源
