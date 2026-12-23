@@ -258,7 +258,7 @@ def test_stdio_redirect_is_not_followed() -> None:
             StubReply(
                 302,
                 upstream_error("redirect is not accepted", "redirect_error"),
-                headers={"Location": "https://example.com/redirect-target"},
+                headers={"Location": "/redirect-target"},
             )
         )
 

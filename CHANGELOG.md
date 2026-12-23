@@ -2,7 +2,7 @@
 
 本文件记录 `deepseek-scout-mcp` 各版本的用户可见变化，遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 Semantic Versioning。带提交号、时间和失败经验的项目内部日志位于根目录 `7.ChangeLog`；本文件不复述内部施工过程。
 
-## [0.1.9] - 2026-12-23
+## [0.1.9] - 2026-12-24
 
 ### Added
 
@@ -30,5 +30,5 @@
 
 ### Security
 
-- API Key 不进入工具参数、请求体、错误文本、stdout 或 stderr 日志。
+- 完整 API Key 明文不进入工具参数、请求体、服务自写错误文本、stdout 或 stderr 日志；官方 401 自带的掩码/末 4 位消息只以有界上游摘要转述。
 - URL 校验错误不回显含 username/password 的原始 URL；上游错误详情截断，不输出完整响应体。
