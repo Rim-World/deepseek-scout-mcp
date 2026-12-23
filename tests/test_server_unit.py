@@ -674,3 +674,34 @@ def test_in_flight_limiter_rejects_instead_of_queueing() -> None:
     limiter.leave()
     assert limiter.try_enter() is True
     limiter.leave()
+
+
+def test_raw_response_limiter_stops_before_yielding_oversized_raw_chunk_and_closes() -> None:
+    class TrackingStream(httpx2.AsyncByteStream):
+        def __init__(self) -> None:
+            self.pulled: list[bytes] = []
+            self.close_count = 0
+
+        async def __aiter__(self):
+            for chunk in (b"aaaa", b"bbbb", b"cccc", b"dddd"):
+                self.pulled.append(chunk)
+                yield chunk
+
+        async def aclose(self) -> None:
+            self.close_count += 1
+
+    async def scenario() -> tuple[list[bytes], TrackingStream]:
+        stream = TrackingStream()
+        limiter = server._RawResponseLimiter(stream, max_bytes=8)
+        received: list[bytes] = []
+        with pytest.raises(server._ResponseTooLarge):
+            async for chunk in limiter:
+                received.append(chunk)
+        await limiter.aclose()
+        return received, stream
+
+    received, stream = asyncio.run(scenario())
+
+    assert received == [b"aaaa", b"bbbb"]
+    assert stream.pulled == [b"aaaa", b"bbbb", b"cccc"]
+    assert stream.close_count == 1

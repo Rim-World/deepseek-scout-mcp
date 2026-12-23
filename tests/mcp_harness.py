@@ -32,6 +32,7 @@ class StubReply:
     delay: float = 0.0
     chunks: tuple[bytes, ...] | None = None
     chunk_delay: float = 0.0
+    send_content_length: bool = True
 
 
 class _FakeUpstream:
@@ -40,6 +41,7 @@ class _FakeUpstream:
         self._requests_changed = threading.Condition(self._lock)
         self._replies: deque[StubReply] = deque()
         self.requests: list[dict[str, Any]] = []
+        self.responses_sent = 0
         self._httpd = _HttpServer(("127.0.0.1", 0), _Handler)
         self._httpd.state = self
         self._thread = threading.Thread(
@@ -78,6 +80,22 @@ class _FakeUpstream:
                 if remaining <= 0:
                     raise TimeoutError(
                         f"expected {count} upstream request(s), observed {len(self.requests)}"
+                    )
+                self._requests_changed.wait(remaining)
+
+    def mark_response_sent(self) -> None:
+        with self._lock:
+            self.responses_sent += 1
+            self._requests_changed.notify_all()
+
+    def wait_for_responses_sent(self, count: int, *, timeout: float = 3.0) -> None:
+        deadline = time.monotonic() + timeout
+        with self._requests_changed:
+            while self.responses_sent < count:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"expected {count} completed upstream response(s), observed {self.responses_sent}"
                     )
                 self._requests_changed.wait(remaining)
 
@@ -134,7 +152,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "application/json; charset=utf-8")
             for key, value in reply.headers.items():
                 self.send_header(key, value)
-            self.send_header("Content-Length", str(len(raw)))
+            if reply.send_content_length:
+                self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             if reply.chunks is None:
                 self.wfile.write(raw)
@@ -145,6 +164,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     self.wfile.flush()
                     if reply.chunk_delay:
                         time.sleep(reply.chunk_delay)
+            self.server.state.mark_response_sent()
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
 

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import math
@@ -14,10 +15,11 @@ import os
 import threading
 import time
 from collections import deque
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 import httpx2
@@ -136,6 +138,37 @@ class _HTTPResponse:
 
     def json(self) -> Any:
         return json.loads(self.body)
+
+
+class _RawResponseLimiter(httpx2.AsyncByteStream):
+    """在原始字节进入解码器前计数；越限立即抛错并关闭底层流。"""
+
+    def __init__(self, stream: httpx2.AsyncByteStream, max_bytes: int) -> None:
+        self._stream = stream
+        self._max_bytes = max_bytes
+        self._received = 0
+        self._closed = False
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        iterator = self._stream.__aiter__()
+        try:
+            async for chunk in iterator:
+                self._received += len(chunk)
+                if self._received > self._max_bytes:
+                    raise _ResponseTooLarge
+                yield chunk
+        finally:
+            if inspect.isasyncgen(iterator):
+                await iterator.aclose()
+            await self._close()
+
+    async def _close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            await self._stream.aclose()
+
+    async def aclose(self) -> None:
+        await self._close()
 
 
 def _brief_text(value: object, limit: int = _MAX_ERROR_DETAIL_CHARS) -> str:
@@ -333,6 +366,7 @@ async def _post_once(
                 async with client.stream("POST", url, headers=headers, json=payload) as response:
                     status = response.status_code
                     response_headers = {key.lower(): value for key, value in response.headers.items()}
+                    response.stream = _RawResponseLimiter(response.stream, MAX_RESPONSE_BYTES)
                     try:
                         body = await _read_response_body(response)
                     except _ResponseTooLarge:

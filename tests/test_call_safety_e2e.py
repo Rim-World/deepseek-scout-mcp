@@ -168,6 +168,36 @@ def test_stdio_oversized_compressed_response_is_bounded_after_decode() -> None:
             assert len(upstream.requests) == 1
 
 
+def test_stdio_raw_bytes_are_capped_before_empty_gzip_tail_is_consumed() -> None:
+    empty_gzip_members = tuple(gzip.compress(b"") for _ in range(400))
+    assert len(empty_gzip_members[0]) == 20
+    with FakeUpstream() as upstream:
+        upstream.enqueue(
+            StubReply(
+                200,
+                chunks=empty_gzip_members,
+                chunk_delay=0.01,
+                send_content_length=False,
+                headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+            )
+        )
+        with McpStdioClient(
+            upstream.base_url,
+            extra_env={"SCOUT_TEST_MAX_RESPONSE_BYTES": "256"},
+        ) as client:
+            client.initialize()
+            started = time.monotonic()
+            response = client.call_tool("deepseek_search", {"query": "empty gzip tail"})
+            elapsed = time.monotonic() - started
+            result = tool_result(response)
+            assert result.get("isError") is True
+            assert "limit" in tool_text(response).lower()
+            assert len(gzip.compress(b"") * 400) == 8000
+            assert len(upstream.requests) == 1
+            assert upstream.responses_sent == 0
+            assert elapsed < 1.5
+
+
 def test_stdio_global_rate_limit_is_shared_by_both_tools_and_recovers() -> None:
     with FakeUpstream() as upstream:
         upstream.enqueue(
@@ -234,6 +264,66 @@ def test_stdio_concurrency_limit_rejects_without_queueing_and_recovers() -> None
             third = tool_result(client.call_tool("deepseek_fetch", {"url": "https://example.com/again"}))
             assert third.get("isError", False) is False
             assert len(upstream.requests) == 2
+
+
+def test_stdio_cancel_during_backoff_prevents_the_next_attempt() -> None:
+    with FakeUpstream() as upstream:
+        upstream.enqueue(
+            StubReply(
+                500,
+                upstream_error("wait before retry", "server_error"),
+                headers={"Retry-After": "1.2"},
+            ),
+            StubReply(200, SUCCESS_SEARCH),
+        )
+        with McpStdioClient(upstream.base_url) as client:
+            client.initialize()
+            request_id = client.begin_request(
+                "tools/call",
+                {"name": "deepseek_search", "arguments": {"query": "cancel backoff"}},
+            )
+            upstream.wait_for_requests(1)
+            upstream.wait_for_responses_sent(1)
+            time.sleep(0.3)
+            client.cancel(request_id)
+
+            next_response = client.call_tool("deepseek_search", {"query": "still available"})
+            next_result = tool_result(next_response)
+            assert next_result.get("isError", False) is False
+            assert len(upstream.requests) == 2
+            time.sleep(1.0)
+            assert len(upstream.requests) == 2
+            assert "result" in client.request("ping", {}, timeout=3)
+
+
+def test_stdio_closed_stdin_during_backoff_prevents_the_next_attempt() -> None:
+    with FakeUpstream() as upstream:
+        upstream.enqueue(
+            StubReply(
+                500,
+                upstream_error("wait before retry", "server_error"),
+                headers={"Retry-After": "1.2"},
+            ),
+            StubReply(200, SUCCESS_SEARCH),
+        )
+        client = McpStdioClient(upstream.base_url)
+        try:
+            client.initialize()
+            client.begin_request(
+                "tools/call",
+                {"name": "deepseek_search", "arguments": {"query": "close during backoff"}},
+            )
+            upstream.wait_for_requests(1)
+            upstream.wait_for_responses_sent(1)
+            time.sleep(0.3)
+            client.close_stdin()
+            time.sleep(0.3)
+            assert len(upstream.requests) == 1
+            assert client.wait_for_exit(timeout=3) == 0
+            time.sleep(0.8)
+            assert len(upstream.requests) == 1
+        finally:
+            client.close()
 
 
 @pytest.mark.parametrize(
