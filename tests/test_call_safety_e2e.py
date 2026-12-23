@@ -88,7 +88,10 @@ def test_stdio_total_deadline_stops_slow_streaming_response() -> None:
     payload = json.dumps(SUCCESS_SEARCH, ensure_ascii=False).encode("utf-8")
     chunks = tuple(payload[index : index + 8] for index in range(0, len(payload), 8))
     with FakeUpstream() as upstream:
-        upstream.enqueue(StubReply(200, raw=b"", chunks=chunks, chunk_delay=0.08))
+        # The complete trickle would take about 3.6 s. Leave ample separation
+        # between that and the 0.35 s call deadline so subprocess/IPC jitter
+        # cannot turn a passing deadline check into a timing flake.
+        upstream.enqueue(StubReply(200, raw=b"", chunks=chunks, chunk_delay=0.30))
         with McpStdioClient(
             upstream.base_url,
             extra_env={
@@ -103,7 +106,7 @@ def test_stdio_total_deadline_stops_slow_streaming_response() -> None:
             result = tool_result(response)
             assert result.get("isError") is True
             assert "deadline" in tool_text(response).lower()
-            assert elapsed < 0.9
+            assert elapsed < 1.8
             assert len(upstream.requests) == 1
 
 

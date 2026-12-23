@@ -2,6 +2,20 @@
 
 本文件记录 `deepseek-scout-mcp` 各版本的用户可见变化，遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 Semantic Versioning。本文件不复述内部施工过程。
 
+## [0.1.11] - 2026-12-24
+
+### Added
+
+- `deepseek_search` 新增默认 `response_format="compact"`：模型文本采用 DSH 0.3.0-rc.5 官方 `web_search` 的 Markdown 来源布局，`structuredContent` 保留规范化来源与截断标记，并显式声明双模式输出的 JSON Schema。
+- `compact` 的 `count` 为 1～10、默认 10，对齐 DSH 官方默认来源上限；`raw` 继续支持 1～50。`compact` 对上游多给的来源按 `count` 截断并给出官方截断说明。
+- 新增 `compact` 投影测试：ECMAScript 空白集合、摘要 800 个 UTF-16 码元边界与代理对、空标题和空摘要回退、空结果、截断、错误载荷以及真实 MCP stdio 线协议。
+
+### Changed
+
+- **默认返回变更：** `deepseek_search` 未传 `response_format` 时由原始 JSON 改为 `compact`。依赖旧返回格式的调用方应显式传 `response_format="raw"`；`raw` 的请求、完整上游字段、正文与原始结果透传不变。
+- `compact` 的模型文本只显示压平并限长的 `summary`（为空时才回退 `snippet`），不显示评分、图标、站点名、空正文或顶层类型；这些字段仍可通过 `raw` 获取。`structuredContent.summary` 是限长后的摘要，不是原始全文。
+- `compact` 中 `need_content=true` 在本地返回工具错误并提示改用 `raw`，不发送请求，也不静默丢弃正文。
+
 ## [0.1.10] - 2026-12-24
 
 ### Added

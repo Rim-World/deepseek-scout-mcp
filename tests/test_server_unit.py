@@ -101,7 +101,8 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 def invoke_search(**overrides: Any) -> dict[str, Any]:
-    arguments: dict[str, Any] = {"query": "hello", "count": 1}
+    # 保留旧用例的 raw 兼容断言；新默认 compact 见 test_search_format.py。
+    arguments: dict[str, Any] = {"query": "hello", "count": 1, "response_format": "raw"}
     arguments.update(overrides)
     return asyncio.run(server.deepseek_search(**arguments))
 
