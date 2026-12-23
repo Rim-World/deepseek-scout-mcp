@@ -263,11 +263,4 @@ async with MCPAdapter(target=client) as adapter:
 
 ## 许可与署名
 
-本仓库保留原项目的完整提交历史，采用分层许可声明。
-
-- **继承的上游内容**：`weigu77/deepseek-scout-mcp` 的原始代码、测试与文档版权归 `weigu77` 所有，继续按 MIT 许可提供。完整条款与原始版权声明见 [LICENSE](LICENSE)，修改或再分发时须保留该声明与许可全文。
-- **本 fork 的原创新增内容**：由 `Rim-World` 新增的代码、测试与文档采用 MITNC-1.0，版权归 `Rim-World` 所有。完整条款见 [LICENSE-MITNC-1.0](LICENSE-MITNC-1.0)。MITNC-1.0 允许修改、再分发和商业使用，但排除 Anthropic 及其关联方，并要求再分发与衍生作品继续遵守排除条款。
-- **历史版本**：`v0.1.11` 及更早的已发布版本仍按随附的 MIT 许可提供。已授予的 MIT 权利不因后续版本更改许可而失效；任何取得这些版本的人仍可按 MIT 使用和再分发。
-- **第三方依赖**：保留各自许可，不属于上述重新许可范围。
-
-MITNC-1.0 是自定义的 source-available 许可，不是 OSI 认可的开源许可。
+weigu77/deepseek-scout-mcp 的原始代码、测试与文档版权归 weigu77 所有，按 MIT 许可提供。由 Rim-World 新增的代码、测试与文档采用 MITNC-1.0，版权归 Rim-World 所有。完整条款见 LICENSE-MITNC-1.0。
