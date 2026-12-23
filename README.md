@@ -102,6 +102,8 @@ Sources:
 
 `compact` 不把 `site_name`、`site_icon`、`authority`、`rerank_score`、每条结果的 `content` 或顶层 `type` 放入任一通道。`structuredContent.summary` 是限长后的可见摘要；完整原始 `summary` 与网页正文请使用 `raw`。上游成功响应缺少所需字段或字段类型不符时，`compact` 返回不含载荷内容的工具错误。
 
+Claude Code 2.1.357 实测中，默认 `compact` 的模型可见结果是 `structuredContent` 的规范化 JSON，因此可以看到每条来源的 `snippet` 与 `summary`。DSH 的模型可见文本则是上面的 Markdown 来源列表。
+
 #### `raw`
 
 `response_format: "raw"` 保留 0.1.10 的透传行为：工具文本是完整上游对象的紧凑 JSON，同时原样存入 `structuredContent`。支持 `count` 1～50 与 `need_content: true`，额外顶层字段、每条结果的附加字段、完整摘要和请求的正文全部保留。

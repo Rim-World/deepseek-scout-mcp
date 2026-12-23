@@ -8,6 +8,7 @@
 
 - 采用分层许可：继承自 `weigu77/deepseek-scout-mcp` 的原始内容继续按 MIT 提供；本 fork 的原创新增内容采用 MITNC-1.0，完整范围与历史版本说明见 README 与 `LICENSE-MITNC-1.0`。`v0.1.11` 及更早的已发布版本仍为 MIT。
 - README 更新 fork 能力描述，写明与 DSH 官方相同的去除无用内容、截断固定长度摘要并允许查看原文的设计及实测范围。
+- README 补充 Claude Code 2.1.357 实测说明：默认 `compact` 的模型可见结果是规范化 JSON，含每条来源的 `snippet` 与 `summary`；DSH 显示 Markdown 来源列表。
 
 ## [0.1.11] - 2026-12-24
 
