@@ -6,23 +6,23 @@
 
 把 [DeepSeek 的网页搜索与网页抓取接口](https://api-docs.deepseek.com/zh-cn/guides/search) 封装成本地 stdio MCP 工具，让支持 MCP 的客户端获得两项能力：`deepseek_search` 搜索公开网页，`deepseek_fetch` 抓取单个网页并返回 Markdown。
 
-本目录是 [`Rim-World/deepseek-scout-mcp`](https://github.com/Rim-World/deepseek-scout-mcp) 的可安装源码根，当前版本 **0.1.9**，来自 [`weigu77/deepseek-scout-mcp`](https://github.com/weigu77/deepseek-scout-mcp) 的 fork。上游历史、架构取舍和逐次变更见源码 [CHANGELOG.md](CHANGELOG.md) 与项目根目录的 [版本日志](../7.ChangeLog/ChangeLog.md)。
+本仓库是 [`Rim-World/deepseek-scout-mcp`](https://github.com/Rim-World/deepseek-scout-mcp)，来源是 [`weigu77/deepseek-scout-mcp`](https://github.com/weigu77/deepseek-scout-mcp) 的 fork。仓库根就是可安装源码根，当前版本 **0.1.10**。原始上游提交历史和本分支的逐次改动直接保留在 Git 历史中，用户可见变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **发布范围**：0.1.9 仅存在于本项目 fork 的源码、标签与构建产物，没有发布到 PyPI。2026-12-23 查询时，上游 PyPI 最新仍是 **0.1.7**；`uvx deepseek-scout-mcp@latest` 或 `pip install deepseek-scout-mcp` 得到的是上游包，不含本仓库 0.1.9 的修复。不要把这几种安装方式当作本分支的安装方法。
+> **发布范围**：0.1.10 只存在于本 fork 的源码、标签与本地构建产物，没有发布到 PyPI。2026-12-23 查询时，上游 PyPI 最新仍是 **0.1.7**；`uvx deepseek-scout-mcp@latest` 或 `pip install deepseek-scout-mcp` 得到的是上游包，不含本仓库的修复。不要把这几种安装方式当作本分支的安装方法。
 
 ## 环境要求
 
-- Python `>=3.12`。本机可编辑环境在 Python 3.14.7、FastMCP 4.2.11 上跑过自动化测试；GitHub Actions 使用 `uv.lock` 锁定的 FastMCP 4.1.0 等依赖，在 Ubuntu 与 Windows 上分别用 Python 3.12、3.14 运行同一套测试。依赖下限 4.1.0 与最新本地环境都有运行验证。
-- 核心运行时依赖只有 `fastmcp>=4.1.0`、`pydantic>=2`、`requests>=2.31.0`；开发测试另需 pytest。
+- Python `>=3.12`。本机已在 Python 3.14.7 上分别用 `uv.lock` 锁定的 FastMCP 4.1.0 / httpx2 2.13.1 与较新的 FastMCP 4.2.11 / httpx2 2.18.1 运行完整测试套件。GitHub Actions 使用锁文件，在 Ubuntu 与 Windows 上分别用 Python 3.12、3.14 运行同一套测试。
+- 核心运行时依赖只有 `fastmcp>=4.1.0`、`pydantic>=2`、`httpx2>=2.13.1`；开发测试另需 pytest。
 - 一个 DeepSeek 官方 API Key。正常搜索与抓取按官方成功请求计费，封装不包含模型推理调用。
 
 ## 从 fork 安装与运行
 
-仓库根是治理文档目录，Python 项目在 `9.SRC`。克隆后进入该目录：
+克隆 fork 后，仓库根就是 Python 项目根：
 
 ```bash
 git clone https://github.com/Rim-World/deepseek-scout-mcp.git
-cd deepseek-scout-mcp/9.SRC
+cd deepseek-scout-mcp
 uv sync
 uv run deepseek-scout-mcp
 ```
@@ -41,7 +41,7 @@ python -m deepseek_scout_mcp
 
 ### MCP 客户端配置
 
-下面示例假设 `uv` 在客户端可见，并把占位路径替换为仓库根目录的绝对路径：
+下面示例假设 `uv` 在客户端可见，并把占位路径替换为本仓库的绝对路径：
 
 ```json
 {
@@ -51,7 +51,7 @@ python -m deepseek_scout_mcp
       "args": [
         "run",
         "--directory",
-        "<ABSOLUTE_PATH_TO_REPO>/9.SRC",
+        "<ABSOLUTE_PATH_TO_REPO>",
         "deepseek-scout-mcp"
       ],
       "env": {
@@ -97,7 +97,7 @@ Windows 路径写在 JSON 中时要转义反斜杠，也可以使用正斜杠。
 | `date` | string \| null | 发布时间，见下方日期说明 |
 | `authority` | integer | 网页权威性 0～4，`-1` 表示未知；大于等于 3 为极权威 |
 
-**日期字段的当前事实**：官方文档在 2026-12-23 写的是「统一为 UTC 的 RFC 3339 格式」。同一审计日通过官方 Search API 取得的 50 条样本却全部是日粒度的 `00:00:00+08:00`，例如 `2026-04-24T00:00:00+08:00`；MCP 样本还出现过 `null`。0.1.9 原样透传该字段，不转换成 UTC，也不重新计算日期。调用方不得假定固定时区偏移或小时级精度；需要严格时效判断时要结合原文页面核实。
+**日期字段的当前事实**：官方文档在 2026-12-23 写的是「统一为 UTC 的 RFC 3339 格式」。同一审计日通过官方 Search API 取得的 50 条样本却全部是日粒度的 `00:00:00+08:00`，例如 `2026-04-24T00:00:00+08:00`；MCP 样本还出现过 `null`。0.1.10 原样透传该字段，不转换成 UTC，也不重新计算日期。调用方不得假定固定时区偏移或小时级精度；需要严格时效判断时要结合原文页面核实。
 
 官方 Search 当前响应还在顶层带有 `type: "text"`。封装同样原样返回该额外字段，调用方读取 `results` 即可。参数范围与官方文档对应：[网页搜索与抓取指南](https://api-docs.deepseek.com/zh-cn/guides/search)、[Search API Reference](https://api-docs.deepseek.com/zh-cn/api/search)。
 
@@ -132,19 +132,19 @@ Windows 路径写在 JSON 中时要转义反斜杠，也可以使用正斜杠。
 
 错误消息包含 HTTP 状态码、从上游 `error.message` / `error.type` / `error.code` 提取的有界摘要（总详情上限 300 字符）、可用的请求 ID 和 `attempt N/3`。非 JSON 错误体只显示「response body is not valid JSON」，不回显 HTML 或原始响应体；2xx 但不是合法 JSON 对象时同样变为 `ToolError`。最终错误由 FastMCP 作为 `isError=true` 返回，不向客户端泄漏原始解码堆栈。
 
-每次 HTTP 尝试显式设置 **连接超时 10 秒、读取超时 60 秒**。一次工具调用的重试规则如下：
+工具以异步流式 HTTP 读取响应。每次 HTTP 尝试的连接超时是 **10 秒**，相邻读取等待超时是 **60 秒**，写入与连接池等待各 **10 秒**。这些是单次网络操作的超时；一次工具调用还有独立的 **120 秒总时限**，覆盖全部尝试、响应读取和退避等待：
 
-- 最多尝试 **3 次**（初次加 2 次重试）。只有 HTTP `408`、`429`、`500～599` 和 `requests` 传输异常（连接失败、读取超时等）会重试。
-- `3xx` 响应不跟随 `Location` 重定向、不重试，直接返回工具错误，只发送 1 次请求。
-- `400`、`401`、`402`、`403`、`404`、`413` 和其他非 2xx 且不可重试的状态不重试，只发送 1 次请求。
-- 没有可用 `Retry-After` 时，第一次失败后等待 1.0 秒，第二次失败后等待 2.0 秒；无法解析的 `Retry-After` 同样退回该指数退避。
-- HTTP 响应提供合法 `Retry-After`（非负秒数或 HTTP-date）且等待不超过 30.0 秒时按其等待；大于 30.0 秒时不再重试，直接返回说明等待上限的错误。`Retry-After: 0` 会立即重试。
-- 多次尝试的读取超时可能让总耗时超过 60 秒。本封装只做失败后的有限重试，不做主动 QPS 节流或熔断。
-- **计费残余风险**：读取超时只说明本客户端没有等到响应，不证明上游没有完成处理或没有成功计费。若上游实际已成功而本地读取超时，自动重发可能形成第二次成功请求与第二次计费；API 没有幂等键，本封装无法消除这一风险。对费用敏感或结果可能变化的高价值查询，请自行评估是否适合自动重试；实际费用以平台账单为准。
+- 每次工具调用最多发出 **3 次 HTTP 尝试**。退避等待也计入 120 秒。剩余时间不够等待或发出下一次尝试时，服务返回说明总时限的 `ToolError`，不再重试。
+- 可重试情况只有 HTTP `408`、`429`、`500～599`，以及确认未发出 HTTP 请求的连接建立失败（`ConnectError`、`ConnectTimeout`）。实际尝试次数还受总时限约束。
+- `3xx` 响应不跟随 `Location` 重定向、不重试，只发送 1 次请求。`400`、`401`、`402`、`403`、`404`、`413` 和其他不可重试状态同样只发送 1 次请求。
+- 没有可用 `Retry-After` 时，第一次连接失败后等待 1.0 秒，第二次失败后等待 2.0 秒；无法解析的 `Retry-After` 同样使用该指数退避。HTTP 响应提供合法 `Retry-After`（非负秒数或 HTTP-date）且不超过 30.0 秒时按其等待；大于 30.0 秒时不再重试。`Retry-After: 0` 会立即重试。
+- **模糊失败不自动重发**：读超时、写超时、连接中断和协议中断不能证明上游没有处理请求。服务对 `ReadTimeout`、`ReadError`、`WriteTimeout`、`WriteError`、`RemoteProtocolError` 直接返回说明「结果未确认」的 `ToolError`，对该次失败不再重试；如果此前没有尝试，则全程只发出 1 次请求。这样避免把可能已成功的计费请求再次提交。API 没有幂等键；对费用敏感或结果可能变化的高价值查询，实际费用以平台账单为准。
+- 上游响应正文上限为 **16 MiB（16,777,216 字节）**。服务用 64 KiB 分块读取，并在 HTTP 状态行之后检查声明的 `Content-Length`；读取时同时限制解码后的累计字节数与已下载的原始字节数。超限后立即关闭连接并返回 `ToolError`，不解析超大 JSON，也不重试。
+- 取消通知或客户端关闭 stdin 会取消正在等待的异步 HTTP 操作并关闭连接；它不会开始后续重试。已经完整到达上游的请求仍可能由上游处理或计费。
 
 上游当前错误码含义（2026-12-23 官方指南）：
 
-| 状态码 | 含义 | 0.1.9 行为 |
+| 状态码 | 含义 | 0.1.10 行为 |
 | --- | --- | --- |
 | 400 | 请求头或请求体不合法 | 不重试，工具错误 |
 | 401 | API Key 缺失或无效；本地缺 Key 通常先被拦截 | 不重试，工具错误 |
@@ -156,12 +156,19 @@ Windows 路径写在 JSON 中时要转义反斜杠，也可以使用正斜杠。
 | 429 | 超过账号或目标域限速 | 按 Retry-After 或退避有界重试 |
 | 500～599 | 服务端错误或下游超时 | 有界重试 |
 
-## 限速与计费
+## 限流、并发与计费
+
+本进程对两个 MCP 工具实施共享的全局限流。默认值是任意滚动 **60 秒内最多 100 次 `tools/call`**：
+
+- `deepseek_search` 与 `deepseek_fetch` 共用同一额度，不是每个工具各 100 次。额度在工具调用进入时占用；被限流拒绝的调用不占额度。`initialize`、`tools/list` 与 `ping` 不受这个工具调用限流影响。
+- 拒绝立即返回 `isError=true` 的 `ToolError`，说明可重试的等待时间。服务不排队、不阻塞等待额度。时间窗口到期后，新调用可以继续。
+- 本进程最多同时执行 **8 次在途 HTTP 尝试**。达到上限时，新尝试立即返回并发上限错误，不排队；连接或响应结束、超时、取消后释放名额。重试前不占名额。
+- 限流与并发上限的作用域是**单个服务器进程**。每个由客户端拉起的 stdio 进程有自己的额度；多个进程或多个账号共享同一个上游账号时不会互相协调。一次成功进入限流器的调用最多产生 3 次 HTTP 尝试，因此单进程每分钟最多发出 300 次上游尝试；总时限、在途上限与模糊失败不重试继续约束这些尝试。
 
 以下为 2026-12-23 的官方说明，是上游账号规则，不是本封装自动实现的额度：
 
-- 每账号 Search 与 Fetch 分别独立限速：**Search 100 QPS、Fetch 25 QPS**；Fetch 还按目标域名有限速。QPS 按账号计算，与使用哪个 Key 无关。本封装没有并发或 QPS 控制，多个进程共享账号额度时仍可能收到 429。
-- 单价为每 1000 次成功请求 5 元，Search 与 Fetch 相同。只有 HTTP 200 且产生结果才计费：Search 的 `results` 非空，Fetch 返回正文。请求失败、搜索无结果、超时不计费；`count` 不影响单价。
+- 每账号 Search 与 Fetch 分别独立限速：**Search 100 QPS、Fetch 25 QPS**；Fetch 还按目标域名有限速。QPS 按账号计算，与使用哪个 Key 无关，单位是每秒。本封装选择更严格的每分钟总量来限制每次工具调用；多个进程共享账号额度时仍可能收到 429。
+- 单价为每 1000 次成功请求 5 元，Search 与 Fetch 相同。只有 HTTP 200 且产生结果才计费：Search 的 `results` 非空，Fetch 返回正文。官方说明请求失败、搜索无结果、超时不计费；`count` 不影响单价。
 - 封装只调用这两个只读 API，没有额外 LLM 调用。实际账单以平台为准。
 
 ## 安全与数据流
@@ -172,24 +179,16 @@ Windows 路径写在 JSON 中时要转义反斜杠，也可以使用正斜杠。
 - **URL 由官方抓取**：`deepseek_fetch` 在本机只做语法校验，然后把 URL 交给 DeepSeek API；本进程不访问目标 URL。因此本封装没有将任意 URL 传给本机内网的能力，但 URL 本身会发送给 DeepSeek。
 - **无持久化**：不写数据库、缓存或配置文件，进程退出不保留业务数据。重试只在一次工具调用内发生。
 - **数据去向**：`query`、`ori_question`、`localization`、待抓 URL 会发送给 DeepSeek 服务端，适用其公开条款和隐私政策；不要提交敏感内容进行搜索或抓取。
-- **依赖**：直接运行时依赖 `fastmcp`、`pydantic`、`requests`；没有新增重试库或遥测。pytest 只在开发依赖组，不进入运行时导入。
+- **依赖**：直接运行时依赖 `fastmcp`、`pydantic`、`httpx2`；没有新增重试库或遥测。pytest 只在开发依赖组，不进入运行时导入。
 
 ## 本地测试与治理
 
-测试位于本目录 `tests/`：单元测试用 mock 验证参数、Key、状态码、超时参数、重试等待与错误摘要；端到端测试启动真实 MCP stdio 子进程和仅本机回环的假上游，验证握手、Schema、两个成功路径、失败映射、`PYTHONIOENCODING=cp936` 的 stderr 字节和实际读取超时。自动化套件从不访问真实 DeepSeek API，也不读取项目外 Key 文件。真实官方调用的日期、次数和结论单独记录在验证报告中。
+测试位于本仓库 `tests/`：单元测试验证参数、Key、状态码、保守重试规则、总时限预算、错误摘要及滑动窗口算法；端到端测试启动真实 MCP stdio 子进程和仅本机回环的假上游，验证握手、Schema、严格类型校验、成功路径、失败映射、`PYTHONIOENCODING=cp936` 的 stderr 字节、取消与 stdin 断连后停止重试、慢滴流总时限、压缩与非压缩响应上限、全局限流及并发拒绝。自动化套件不访问真实 DeepSeek API，也不读取项目外 Key 文件。
 
 ```bash
-# 在 9.SRC 内
 uv sync
 uv run pytest -q
-
-# 在项目根目录运行仓库门禁（结构、版本、文档链接、敏感信息与源码边界）
-python 8.TEST/CI-CD/check_repository.py
 ```
-
-门禁在本地运行时还会核对被忽略的 prompt、PRIVACY、TMP 目录与当前 prompt 快照；在 GitHub Actions 的全新克隆中只核对可由 Git 内容复现的规则，两类环境都会检查候选文件与构建产物不含被排除的本地材料。
-
-项目的需求、计划、原始审计、ADR、设计、规格、历史版本日志、测试登记与产物分别见根目录 `1.PRD` 至 `10.OUTPUT`。规范性契约见 [SPEC 索引](../6.SPEC/SPEC.md)，原始审计见 [0.1.8 审阅与实测报告](../3.DOCS/001-R-0.1.8原始版本审阅与实测报告.md)，测试登记见 [TEST.md](../8.TEST/TEST.md)，构建产物见 [OUTPUT.md](../10.OUTPUT/OUTPUT.md)。
 
 ## 许可与来源
 

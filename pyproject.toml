@@ -1,6 +1,6 @@
 [project]
 name = "deepseek-scout-mcp"
-version = "0.1.9"
+version = "0.1.10"
 description = "Hardened FastMCP server wrapping DeepSeek's Search and Fetch APIs"
 readme = "README.md"
 authors = [
@@ -11,8 +11,8 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.1.0",
+    "httpx2>=2.13.1",
     "pydantic>=2",
-    "requests>=2.31.0",
 ]
 
 [project.urls]

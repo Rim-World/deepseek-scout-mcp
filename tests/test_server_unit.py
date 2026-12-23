@@ -1,13 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
-import time
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from typing import Any
 
+import httpx2
 import pytest
-import requests
 from fastmcp.exceptions import ToolError
 
 from deepseek_scout_mcp import server
@@ -24,7 +24,6 @@ SUCCESS_FETCH: dict[str, Any] = {
     "content": "# Example",
     "extra_top_level": 1,
 }
-EXPECTED_TIMEOUT = (10.0, 60.0)
 
 
 def error_body(
@@ -48,29 +47,31 @@ def make_response(
     *,
     raw: bytes | None = None,
     headers: dict[str, str] | None = None,
-) -> requests.Response:
-    response = requests.Response()
-    response.status_code = status
-    response.url = "https://api.deepseek.com/v1/tools/test"
+) -> server._HTTPResponse:
+    response_headers: dict[str, str] = {}
     if raw is None:
         raw = json.dumps({"ok": True} if payload is None else payload, ensure_ascii=False).encode("utf-8")
-        response.headers["Content-Type"] = "application/json; charset=utf-8"
+        response_headers["content-type"] = "application/json; charset=utf-8"
     else:
-        response.headers["Content-Type"] = "text/html; charset=utf-8"
+        response_headers["content-type"] = "text/html; charset=utf-8"
     if headers:
-        response.headers.update(headers)
-    response._content = raw
-    response.encoding = "utf-8"
-    return response
+        response_headers.update({key.lower(): value for key, value in headers.items()})
+    return server._HTTPResponse(status, response_headers, raw)
 
 
 class PostStub:
-    def __init__(self, responses: list[requests.Response | BaseException] | None = None) -> None:
+    def __init__(self, responses: list[server._HTTPResponse | BaseException] | None = None) -> None:
         self.responses = list(responses or [])
         self.calls: list[dict[str, Any]] = []
 
-    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
-        self.calls.append({"url": url, **kwargs})
+    async def __call__(
+        self,
+        url: str,
+        headers: dict[str, str],
+        payload: dict[str, Any],
+        deadline: float,
+    ) -> server._HTTPResponse:
+        self.calls.append({"url": url, "headers": headers, "json": payload, "deadline": deadline})
         if not self.responses:
             raise AssertionError(f"unexpected HTTP request to {url}")
         outcome = self.responses.pop(0)
@@ -79,23 +80,34 @@ class PostStub:
         return outcome
 
 
-def install_post(monkeypatch: pytest.MonkeyPatch, *responses: requests.Response | BaseException) -> PostStub:
+def install_post(
+    monkeypatch: pytest.MonkeyPatch,
+    *responses: server._HTTPResponse | BaseException,
+) -> PostStub:
     stub = PostStub(list(responses))
-    monkeypatch.setattr(server.requests, "post", stub)
+    monkeypatch.setattr(server, "_post_once", stub)
     return stub
 
 
 @pytest.fixture
 def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     recorded: list[float] = []
-    monkeypatch.setattr(time, "sleep", recorded.append)
+
+    async def fake_sleep(delay: float) -> None:
+        recorded.append(delay)
+
+    monkeypatch.setattr(server, "_sleep", fake_sleep)
     return recorded
 
 
 def invoke_search(**overrides: Any) -> dict[str, Any]:
     arguments: dict[str, Any] = {"query": "hello", "count": 1}
     arguments.update(overrides)
-    return server.deepseek_search(**arguments)
+    return asyncio.run(server.deepseek_search(**arguments))
+
+
+def invoke_fetch(url: str) -> dict[str, Any]:
+    return asyncio.run(server.deepseek_fetch(url))
 
 
 @pytest.mark.parametrize("operation", ["search", "fetch"])
@@ -109,7 +121,7 @@ def test_missing_api_key_returns_tool_error_before_http(
         if operation == "search":
             invoke_search()
         else:
-            server.deepseek_fetch("https://example.com")
+            invoke_fetch("https://example.com")
 
     assert "DEEPSEEK_API_KEY" in str(caught.value)
     assert stub.calls == []
@@ -167,8 +179,7 @@ def test_successful_search_request_contract_and_passthrough(monkeypatch: pytest.
         "ori_question": "原始问题",
         "localization": "203.0.113.7",
     }
-    assert call["timeout"] == EXPECTED_TIMEOUT
-    assert call["allow_redirects"] is False
+    assert isinstance(call["deadline"], float)
 
 
 def test_search_omits_empty_optional_fields_and_keeps_query_unchanged(
@@ -189,19 +200,15 @@ def test_successful_fetch_request_contract_and_passthrough(monkeypatch: pytest.M
     stub = install_post(monkeypatch, make_response(200, SUCCESS_FETCH))
     url = "https://example.com/articles/one?q=%E6%B5%8B%E8%AF%95#part"
 
-    result = server.deepseek_fetch(url)
+    result = invoke_fetch(url)
 
     assert result == SUCCESS_FETCH
     assert len(stub.calls) == 1
     call = stub.calls[0]
     assert call["url"] == "https://api.deepseek.com/v1/tools/fetch"
     assert call["json"] == {"url": url}
-    assert call["headers"] == {
-        "Authorization": "Bearer unit-test-key",
-        "Content-Type": "application/json",
-    }
-    assert call["timeout"] == EXPECTED_TIMEOUT
-    assert call["allow_redirects"] is False
+    assert call["headers"]["Authorization"] == "Bearer unit-test-key"
+    assert call["headers"]["Content-Type"] == "application/json"
 
 
 @pytest.mark.parametrize("count", [0, 51, -1, 100])
@@ -212,6 +219,15 @@ def test_search_count_outside_documented_range_is_rejected(
 
     with pytest.raises(ToolError):
         invoke_search(count=count)
+
+    assert stub.calls == []
+
+
+def test_runtime_count_validation_rejects_bool_even_without_fastmcp(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub = install_post(monkeypatch)
+
+    with pytest.raises(ToolError):
+        invoke_search(count=True)
 
     assert stub.calls == []
 
@@ -276,7 +292,7 @@ def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
     stub = install_post(monkeypatch)
 
     with pytest.raises(ToolError) as caught:
-        server.deepseek_fetch(url)
+        invoke_fetch(url)
 
     assert stub.calls == []
     if "secret" in url:
@@ -298,7 +314,7 @@ def test_valid_fetch_url_boundaries_are_forwarded_unchanged(
 ) -> None:
     stub = install_post(monkeypatch, make_response(200, SUCCESS_FETCH))
 
-    assert server.deepseek_fetch(url) == SUCCESS_FETCH
+    assert invoke_fetch(url) == SUCCESS_FETCH
     assert stub.calls[0]["json"] == {"url": url}
 
 
@@ -358,15 +374,15 @@ def test_persistent_http_500_has_three_attempts_and_explicit_error(
     assert sleeps == [1.0, 2.0]
 
 
-@pytest.mark.parametrize("exception_type", [requests.Timeout, requests.ConnectionError])
-def test_transport_exception_retries_then_succeeds(
-    exception_type: type[requests.RequestException],
+@pytest.mark.parametrize("exception_type", [httpx2.ConnectError, httpx2.ConnectTimeout])
+def test_connection_failure_before_send_retries_then_succeeds(
+    exception_type: type[httpx2.RequestError],
     monkeypatch: pytest.MonkeyPatch,
     sleeps: list[float],
 ) -> None:
     stub = install_post(
         monkeypatch,
-        exception_type("temporary transport failure"),
+        exception_type("temporary connection failure"),
         make_response(200, SUCCESS_SEARCH),
     )
 
@@ -375,35 +391,91 @@ def test_transport_exception_retries_then_succeeds(
     assert sleeps == [1.0]
 
 
-def test_persistent_timeout_returns_tool_error_after_three_attempts(
+def test_persistent_connect_error_stops_after_three_attempts(
     monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
 ) -> None:
+    stub = install_post(monkeypatch, *(httpx2.ConnectError("refused") for _ in range(3)))
+
+    with pytest.raises(ToolError) as caught:
+        invoke_search()
+
+    message = str(caught.value)
+    assert "ConnectError" in message
+    assert "after 3 attempts" in message
+    assert len(stub.calls) == 3
+    assert sleeps == [1.0, 2.0]
+
+
+@pytest.mark.parametrize(
+    "exception",
+    [
+        httpx2.ReadTimeout("still slow"),
+        httpx2.ReadError("connection lost while reading"),
+        httpx2.WriteError("connection lost while writing"),
+        httpx2.WriteTimeout("write stalled"),
+        httpx2.RemoteProtocolError("connection closed before response"),
+    ],
+)
+def test_ambiguous_transport_failure_is_not_retried(
+    exception: httpx2.RequestError,
+    monkeypatch: pytest.MonkeyPatch,
+    sleeps: list[float],
+) -> None:
+    stub = install_post(monkeypatch, exception, make_response(200, SUCCESS_SEARCH))
+
+    with pytest.raises(ToolError) as caught:
+        invoke_search()
+
+    message = str(caught.value)
+    assert type(exception).__name__ in message
+    assert "unconfirmed outcome" in message
+    assert "Not retrying" in message
+    assert len(stub.calls) == 1
+    assert sleeps == []
+
+
+def test_retry_wait_beyond_total_deadline_stops_without_sleep(
+    monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+) -> None:
+    monkeypatch.setattr(server, "CALL_DEADLINE_SECONDS", 0.5)
     stub = install_post(
         monkeypatch,
-        *(requests.Timeout("still slow") for _ in range(3)),
+        make_response(429, error_body("slow down", "rate_limit_error"), headers={"Retry-After": "1"}),
+        make_response(200, SUCCESS_SEARCH),
     )
 
     with pytest.raises(ToolError) as caught:
         invoke_search()
 
     message = str(caught.value)
-    assert "Timeout" in message
-    assert "after 3 attempts" in message
-    assert len(stub.calls) == 3
-    assert sleeps == [1.0, 2.0]
+    assert "total deadline" in message
+    assert "not retrying" in message
+    assert len(stub.calls) == 1
+    assert sleeps == []
+
+
+def test_connect_error_that_cannot_fit_retry_waits_stops(
+    monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+) -> None:
+    monkeypatch.setattr(server, "CALL_DEADLINE_SECONDS", 0.2)
+    stub = install_post(monkeypatch, httpx2.ConnectError("refused"), make_response(200, SUCCESS_SEARCH))
+
+    with pytest.raises(ToolError) as caught:
+        invoke_search()
+
+    assert "total deadline" in str(caught.value)
+    assert len(stub.calls) == 1
+    assert sleeps == []
 
 
 def test_non_json_502_response_is_sanitized_after_retries(
     monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
 ) -> None:
     html = b"<html><body>bad gateway secret-marker</body></html>"
-    stub = install_post(
-        monkeypatch,
-        *(make_response(502, raw=html) for _ in range(3)),
-    )
+    stub = install_post(monkeypatch, *(make_response(502, raw=html) for _ in range(3)))
 
     with pytest.raises(ToolError) as caught:
-        server.deepseek_fetch("https://example.com")
+        invoke_fetch("https://example.com")
 
     message = str(caught.value)
     assert "HTTP 502" in message
@@ -433,7 +505,6 @@ def test_non_json_success_response_returns_tool_error_once(
 def test_non_object_success_response_returns_tool_error(
     payload: Any, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
 ) -> None:
-    # None means a literal JSON null response, not the helper's default success payload.
     response = make_response(200, raw=json.dumps(payload).encode("utf-8"))
     stub = install_post(monkeypatch, response)
 
@@ -570,3 +641,36 @@ def test_zero_retry_after_is_respected(monkeypatch: pytest.MonkeyPatch, sleeps: 
     assert invoke_search() == SUCCESS_SEARCH
     assert len(stub.calls) == 2
     assert sleeps == [0.0]
+
+
+def test_default_global_rate_limit_is_100_calls_per_60_seconds() -> None:
+    assert server.RATE_LIMIT_MAX_CALLS == 100
+    assert server.RATE_LIMIT_WINDOW_SECONDS == 60.0
+    assert server.MAX_CONCURRENT_REQUESTS == 8
+    assert server.CALL_DEADLINE_SECONDS == 120.0
+    assert server.MAX_RESPONSE_BYTES == 16 * 1024 * 1024
+
+
+def test_sliding_window_rate_limiter_rejects_and_recovers_exactly() -> None:
+    now = [0.0]
+    limiter = server.SlidingWindowRateLimiter(2, 10.0, clock=lambda: now[0])
+
+    assert limiter.try_acquire() == (True, 0.0)
+    now[0] = 1.0
+    assert limiter.try_acquire() == (True, 0.0)
+    now[0] = 2.0
+    allowed, retry_after = limiter.try_acquire()
+    assert allowed is False
+    assert retry_after == pytest.approx(8.0)
+    now[0] = 10.0
+    assert limiter.try_acquire() == (True, 0.0)
+
+
+def test_in_flight_limiter_rejects_instead_of_queueing() -> None:
+    limiter = server.InFlightLimiter(1)
+
+    assert limiter.try_enter() is True
+    assert limiter.try_enter() is False
+    limiter.leave()
+    assert limiter.try_enter() is True
+    limiter.leave()

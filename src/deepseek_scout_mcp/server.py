@@ -6,33 +6,136 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import math
 import os
+import threading
 import time
+from collections import deque
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Callable
 from urllib.parse import urlsplit
 
-import requests
+import httpx2
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.server.middleware import Middleware
 from pydantic import Field
 
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 
 logger = logging.getLogger(__name__)
 
 DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 CONNECT_TIMEOUT_SECONDS = 10.0
 READ_TIMEOUT_SECONDS = 60.0
+WRITE_TIMEOUT_SECONDS = 10.0
+POOL_TIMEOUT_SECONDS = 10.0
+CALL_DEADLINE_SECONDS = 120.0
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+RESPONSE_CHUNK_BYTES = 64 * 1024
 MAX_ATTEMPTS = 3
 RETRY_BASE_DELAY_SECONDS = 1.0
 MAX_RETRY_DELAY_SECONDS = 30.0
+RATE_LIMIT_MAX_CALLS = 100
+RATE_LIMIT_WINDOW_SECONDS = 60.0
+MAX_CONCURRENT_REQUESTS = 8
 _MAX_ERROR_DETAIL_CHARS = 300
+_sleep = asyncio.sleep
 
-mcp = FastMCP(name="DeepSeek Scout", version=__version__)
+
+class SlidingWindowRateLimiter:
+    """进程内的精确滚动窗口限流器，供所有 MCP 工具调用共享。"""
+
+    def __init__(
+        self,
+        max_calls: int = RATE_LIMIT_MAX_CALLS,
+        window_seconds: float = RATE_LIMIT_WINDOW_SECONDS,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if max_calls < 1 or window_seconds <= 0:
+            raise ValueError("max_calls must be at least 1 and window_seconds must be positive")
+        self.max_calls = max_calls
+        self.window_seconds = float(window_seconds)
+        self._clock = clock
+        self._accepted: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def try_acquire(self) -> tuple[bool, float]:
+        """接受一次调用；拒绝时返回最早额度释放前的大致等待秒数。"""
+        with self._lock:
+            now = self._clock()
+            cutoff = now - self.window_seconds
+            while self._accepted and self._accepted[0] <= cutoff:
+                self._accepted.popleft()
+            if len(self._accepted) >= self.max_calls:
+                retry_after = self._accepted[0] + self.window_seconds - now
+                return False, max(0.0, retry_after)
+            self._accepted.append(now)
+            return True, 0.0
+
+
+class InFlightLimiter:
+    """非阻塞的在途 HTTP 尝试上限；满额时立即拒绝。"""
+
+    def __init__(self, limit: int = MAX_CONCURRENT_REQUESTS) -> None:
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        self.limit = limit
+        self._semaphore = threading.BoundedSemaphore(limit)
+
+    def try_enter(self) -> bool:
+        return self._semaphore.acquire(blocking=False)
+
+    def leave(self) -> None:
+        self._semaphore.release()
+
+
+_TOOL_RATE_LIMITER = SlidingWindowRateLimiter()
+_HTTP_IN_FLIGHT = InFlightLimiter()
+
+
+class _ToolRateLimitMiddleware(Middleware):
+    async def on_call_tool(self, context: Any, call_next: Any) -> Any:
+        allowed, retry_after = _TOOL_RATE_LIMITER.try_acquire()
+        if not allowed:
+            raise ToolError(
+                f"Server tool rate limit exceeded: at most {RATE_LIMIT_MAX_CALLS} calls per "
+                f"{RATE_LIMIT_WINDOW_SECONDS:g} seconds across all tools. "
+                f"Retry after {retry_after:.2f} seconds."
+            )
+        return await call_next(context)
+
+
+mcp = FastMCP(
+    name="DeepSeek Scout",
+    version=__version__,
+    middleware=[_ToolRateLimitMiddleware()],
+    strict_input_validation=True,
+)
+
+
+class _CallDeadlineExceeded(Exception):
+    pass
+
+
+class _ResponseTooLarge(Exception):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class _HTTPResponse:
+    status_code: int
+    headers: dict[str, str]
+    body: bytes
+
+    def json(self) -> Any:
+        return json.loads(self.body)
 
 
 def _brief_text(value: object, limit: int = _MAX_ERROR_DETAIL_CHARS) -> str:
@@ -122,10 +225,10 @@ def _parse_retry_after(value: str) -> float | None:
     return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
 
 
-def _retry_delay(attempt: int, response: requests.Response | None = None) -> float:
+def _retry_delay(attempt: int, response: _HTTPResponse | None = None) -> float:
     """返回当前失败后的等待秒数；优先使用合法 Retry-After，否则指数退避。"""
     if response is not None:
-        retry_after_header = response.headers.get("Retry-After")
+        retry_after_header = response.headers.get("retry-after")
         if retry_after_header is not None:
             retry_after = _parse_retry_after(retry_after_header)
             if retry_after is not None:
@@ -134,7 +237,7 @@ def _retry_delay(attempt: int, response: requests.Response | None = None) -> flo
     return min(float(backoff), float(MAX_RETRY_DELAY_SECONDS))
 
 
-def _extract_error_detail(response: requests.Response) -> str:
+def _extract_error_detail(response: _HTTPResponse) -> str:
     """从上游错误对象提取有界摘要；非 JSON 响应只返回固定说明。"""
     try:
         data = response.json()
@@ -173,7 +276,7 @@ def _extract_error_detail(response: requests.Response) -> str:
     return "upstream returned an error response"
 
 
-def _format_http_error(response: requests.Response, attempt: int = 1) -> str:
+def _format_http_error(response: _HTTPResponse, attempt: int = 1) -> str:
     detail = _extract_error_detail(response)
     parts = [f"DeepSeek API returned HTTP {response.status_code}: {detail}"]
     request_id = response.headers.get("x-request-id") or response.headers.get("x-ds-trace-id")
@@ -183,37 +286,127 @@ def _format_http_error(response: requests.Response, attempt: int = 1) -> str:
     return " | ".join(parts)
 
 
-def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """唯一 HTTP 入口：显式超时、有限重试、统一错误映射与 JSON 对象校验。"""
+async def _read_response_body(response: httpx2.Response) -> bytes:
+    """按解码后字节数读取正文并执行硬上限；停止读取时由调用方关闭连接。"""
+    declared = response.headers.get("content-length")
+    if declared is not None:
+        try:
+            if int(declared) > MAX_RESPONSE_BYTES:
+                raise _ResponseTooLarge
+        except ValueError:
+            pass
+
+    body = bytearray()
+    async for chunk in response.aiter_bytes(chunk_size=RESPONSE_CHUNK_BYTES):
+        if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
+            raise _ResponseTooLarge
+        if response.num_bytes_downloaded > MAX_RESPONSE_BYTES:
+            raise _ResponseTooLarge
+        body.extend(chunk)
+    if response.num_bytes_downloaded > MAX_RESPONSE_BYTES:
+        raise _ResponseTooLarge
+    return bytes(body)
+
+
+async def _post_once(
+    url: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    deadline: float,
+) -> _HTTPResponse:
+    """执行一次可取消的流式 POST；单次取消会关闭对应连接。"""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise _CallDeadlineExceeded
+    timeout = httpx2.Timeout(
+        connect=min(CONNECT_TIMEOUT_SECONDS, remaining),
+        read=min(READ_TIMEOUT_SECONDS, remaining),
+        write=min(WRITE_TIMEOUT_SECONDS, remaining),
+        pool=min(POOL_TIMEOUT_SECONDS, remaining),
+    )
+    try:
+        async with asyncio.timeout(remaining):
+            async with httpx2.AsyncClient(
+                timeout=timeout,
+                follow_redirects=False,
+            ) as client:
+                async with client.stream("POST", url, headers=headers, json=payload) as response:
+                    status = response.status_code
+                    response_headers = {key.lower(): value for key, value in response.headers.items()}
+                    try:
+                        body = await _read_response_body(response)
+                    except _ResponseTooLarge:
+                        raise ToolError(
+                            f"DeepSeek API returned HTTP {status}, but the response body exceeds "
+                            f"the {MAX_RESPONSE_BYTES}-byte response size limit"
+                        ) from None
+                    except httpx2.DecodingError:
+                        raise ToolError(
+                            f"DeepSeek API returned HTTP {status}, but the response body "
+                            "could not be decoded"
+                        ) from None
+                    return _HTTPResponse(status, response_headers, body)
+    except TimeoutError as exc:
+        raise _CallDeadlineExceeded from exc
+
+
+async def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """唯一 HTTP 入口：全局并发/时限控制、有限重试、错误映射与 JSON 校验。"""
     headers = _headers()
     url = f"{DEEPSEEK_BASE_URL}{endpoint}"
-    timeout = (CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS)
+    deadline = time.monotonic() + CALL_DEADLINE_SECONDS
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ToolError(
+                f"DeepSeek API call exceeded the {CALL_DEADLINE_SECONDS:g}s total deadline "
+                f"before attempt {attempt}/{MAX_ATTEMPTS}; not retrying"
+            )
+        if not _HTTP_IN_FLIGHT.try_enter():
+            raise ToolError(
+                f"Too many concurrent DeepSeek API requests: the per-process limit is "
+                f"{MAX_CONCURRENT_REQUESTS}; retry later"
+            )
         try:
-            response = requests.post(
-                url,
-                headers=headers,
-                json=payload,
-                timeout=timeout,
-                allow_redirects=False,
-            )
-        except requests.RequestException as exc:
-            if attempt >= MAX_ATTEMPTS:
+            try:
+                response = await _post_once(url, headers, payload, deadline)
+            except _CallDeadlineExceeded:
                 raise ToolError(
-                    f"DeepSeek API request failed after {attempt} attempts: "
-                    f"{type(exc).__name__}: {_brief_text(str(exc))}"
+                    f"DeepSeek API call exceeded the {CALL_DEADLINE_SECONDS:g}s total deadline "
+                    f"on attempt {attempt}/{MAX_ATTEMPTS}; not retrying"
+                ) from None
+            except (httpx2.ConnectError, httpx2.ConnectTimeout) as exc:
+                if attempt >= MAX_ATTEMPTS:
+                    raise ToolError(
+                        f"DeepSeek API request failed after {attempt} attempts: "
+                        f"{type(exc).__name__}: {_brief_text(str(exc))}"
+                    ) from exc
+                delay = _retry_delay(attempt)
+                remaining = deadline - time.monotonic()
+                if delay >= remaining:
+                    raise ToolError(
+                        f"DeepSeek API call cannot retry after {type(exc).__name__}: "
+                        f"the {delay:g}s wait exceeds the remaining {max(0.0, remaining):.2f}s "
+                        f"of the {CALL_DEADLINE_SECONDS:g}s total deadline"
+                    ) from exc
+                logger.warning(
+                    "DeepSeek API connection error %s; retrying in %.2f s (attempt %s/%s)",
+                    type(exc).__name__,
+                    delay,
+                    attempt,
+                    MAX_ATTEMPTS,
+                )
+                await _sleep(delay)
+                continue
+            except httpx2.RequestError as exc:
+                raise ToolError(
+                    f"DeepSeek API request ended with an unconfirmed outcome on attempt "
+                    f"{attempt}/{MAX_ATTEMPTS}: {type(exc).__name__}: {_brief_text(str(exc))}. "
+                    "Not retrying because the request may have been processed and billed."
                 ) from exc
-            delay = _retry_delay(attempt)
-            logger.warning(
-                "DeepSeek API transport error %s; retrying in %.2f s (attempt %s/%s)",
-                type(exc).__name__,
-                delay,
-                attempt,
-                MAX_ATTEMPTS,
-            )
-            time.sleep(delay)
-            continue
+        finally:
+            _HTTP_IN_FLIGHT.leave()
 
         status = response.status_code
         if not 200 <= status < 300:
@@ -228,6 +421,13 @@ def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
                 )
             if attempt >= MAX_ATTEMPTS:
                 raise ToolError(error_message)
+            remaining = deadline - time.monotonic()
+            if delay >= remaining:
+                raise ToolError(
+                    f"{error_message} | Retry wait {delay:g}s exceeds the remaining "
+                    f"{max(0.0, remaining):.2f}s of the {CALL_DEADLINE_SECONDS:g}s total "
+                    "deadline; not retrying"
+                )
             logger.warning(
                 "DeepSeek API returned HTTP %s; retrying in %.2f s (attempt %s/%s)",
                 status,
@@ -235,7 +435,7 @@ def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
                 attempt,
                 MAX_ATTEMPTS,
             )
-            time.sleep(delay)
+            await _sleep(delay)
             continue
 
         try:
@@ -262,7 +462,7 @@ def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
         "无需也不能在工具参数中提供。"
     ),
 )
-def deepseek_search(
+async def deepseek_search(
     query: Annotated[
         str,
         Field(
@@ -309,7 +509,7 @@ def deepseek_search(
     if localization:
         payload["localization"] = localization
 
-    return _request_json("/v1/tools/search", payload)
+    return await _request_json("/v1/tools/search", payload)
 
 
 @mcp.tool(
@@ -320,7 +520,7 @@ def deepseek_search(
         "无需也不能在工具参数中提供。"
     ),
 )
-def deepseek_fetch(
+async def deepseek_fetch(
     url: Annotated[
         str,
         Field(
@@ -335,7 +535,7 @@ def deepseek_fetch(
 ) -> dict[str, Any]:
     """抓取单个网页，返回页面标题与 Markdown 格式的正文。"""
     _validate_fetch_url(url)
-    return _request_json("/v1/tools/fetch", {"url": url})
+    return await _request_json("/v1/tools/fetch", {"url": url})
 
 
 def run() -> None:

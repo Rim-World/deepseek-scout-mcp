@@ -30,11 +30,14 @@ class StubReply:
     headers: dict[str, str] = field(default_factory=dict)
     raw: bytes | None = None
     delay: float = 0.0
+    chunks: tuple[bytes, ...] | None = None
+    chunk_delay: float = 0.0
 
 
 class _FakeUpstream:
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._requests_changed = threading.Condition(self._lock)
         self._replies: deque[StubReply] = deque()
         self.requests: list[dict[str, Any]] = []
         self._httpd = _HttpServer(("127.0.0.1", 0), _Handler)
@@ -53,6 +56,7 @@ class _FakeUpstream:
     def next_reply(self, record: dict[str, Any]) -> StubReply:
         with self._lock:
             self.requests.append(record)
+            self._requests_changed.notify_all()
             if self._replies:
                 return self._replies.popleft()
         return StubReply(
@@ -63,8 +67,19 @@ class _FakeUpstream:
                     "type": "test_harness_error",
                     "code": "test_harness_error",
                 }
-            },
+             },
         )
+
+    def wait_for_requests(self, count: int, *, timeout: float = 3.0) -> None:
+        deadline = time.monotonic() + timeout
+        with self._requests_changed:
+            while len(self.requests) < count:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"expected {count} upstream request(s), observed {len(self.requests)}"
+                    )
+                self._requests_changed.wait(remaining)
 
     def __enter__(self) -> _FakeUpstream:
         self._thread.start()
@@ -109,7 +124,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if reply.delay:
             time.sleep(reply.delay)
         raw = reply.raw
-        if raw is None:
+        if reply.chunks is not None:
+            raw = b"".join(reply.chunks)
+        elif raw is None:
             raw = json.dumps(reply.payload, ensure_ascii=False).encode("utf-8")
         try:
             self.send_response(reply.status)
@@ -119,8 +136,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header(key, value)
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
-            self.wfile.write(raw)
-            self.wfile.flush()
+            if reply.chunks is None:
+                self.wfile.write(raw)
+                self.wfile.flush()
+            else:
+                for chunk in reply.chunks:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+                    if reply.chunk_delay:
+                        time.sleep(reply.chunk_delay)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
 
@@ -169,6 +193,8 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
         self._stdout_thread.start()
         self._stderr_thread.start()
         self._next_id = 0
+        self._write_lock = threading.Lock()
+        self._responses: dict[int, dict[str, Any]] = {}
         self.notifications: list[dict[str, Any]] = []
 
     def _read_stdout(self) -> None:
@@ -191,8 +217,9 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
     def _send(self, message: dict[str, Any]) -> None:
         assert self._proc.stdin is not None
         payload = json.dumps(message, ensure_ascii=False).encode("utf-8") + b"\n"
-        self._proc.stdin.write(payload)
-        self._proc.stdin.flush()
+        with self._write_lock:
+            self._proc.stdin.write(payload)
+            self._proc.stdin.flush()
 
     def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
         message: dict[str, Any] = {"jsonrpc": "2.0", "method": method}
@@ -207,6 +234,14 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
         *,
         timeout: float = 20.0,
     ) -> dict[str, Any]:
+        request_id = self.begin_request(method, params)
+        return self.wait_for_response(request_id, timeout=timeout)
+
+    def begin_request(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+    ) -> int:
         self._next_id += 1
         request_id = self._next_id
         message: dict[str, Any] = {
@@ -217,6 +252,12 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
         if params is not None:
             message["params"] = params
         self._send(message)
+        return request_id
+
+    def wait_for_response(self, request_id: int, *, timeout: float = 20.0) -> dict[str, Any]:
+        buffered = self._responses.pop(request_id, None)
+        if buffered is not None:
+            return buffered
         deadline = time.monotonic() + timeout
         while True:
             remaining = deadline - time.monotonic()
@@ -241,6 +282,8 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
                 return decoded
             if "id" not in decoded:
                 self.notifications.append(decoded)
+            elif isinstance(decoded.get("id"), int):
+                self._responses[decoded["id"]] = decoded
 
     def initialize(self, *, timeout: float = 20.0) -> dict[str, Any]:
         response = self.request(
@@ -248,7 +291,7 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "deepseek-scout-tests", "version": "0.1.9"},
+                "clientInfo": {"name": "deepseek-scout-tests", "version": "0.1.10"},
             },
             timeout=timeout,
         )
@@ -276,6 +319,9 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
             timeout=timeout,
         )
 
+    def cancel(self, request_id: int, reason: str = "test cancellation") -> None:
+        self.notify("notifications/cancelled", {"requestId": request_id, "reason": reason})
+
     def stderr_bytes(self) -> bytes:
         with self._stderr_lock:
             return bytes(self._stderr)
@@ -284,12 +330,21 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
     def returncode(self) -> int | None:
         return self._proc.poll()
 
-    def close(self) -> None:
+    def close_stdin(self) -> None:
         if self._proc.stdin is not None:
             try:
                 self._proc.stdin.close()
             except OSError:
                 pass
+
+    def wait_for_exit(self, *, timeout: float = 8.0) -> int | None:
+        try:
+            return self._proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None
+
+    def close(self) -> None:
+        self.close_stdin()
         try:
             self._proc.wait(timeout=8)
         except subprocess.TimeoutExpired:

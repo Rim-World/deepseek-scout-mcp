@@ -19,8 +19,25 @@ if base_url:
 
 _set_number("SCOUT_TEST_CONNECT_TIMEOUT", "CONNECT_TIMEOUT_SECONDS", float)
 _set_number("SCOUT_TEST_READ_TIMEOUT", "READ_TIMEOUT_SECONDS", float)
+_set_number("SCOUT_TEST_WRITE_TIMEOUT", "WRITE_TIMEOUT_SECONDS", float)
 _set_number("SCOUT_TEST_MAX_ATTEMPTS", "MAX_ATTEMPTS", int)
 _set_number("SCOUT_TEST_RETRY_BASE_DELAY", "RETRY_BASE_DELAY_SECONDS", float)
 _set_number("SCOUT_TEST_MAX_RETRY_DELAY", "MAX_RETRY_DELAY_SECONDS", float)
+_set_number("SCOUT_TEST_CALL_DEADLINE", "CALL_DEADLINE_SECONDS", float)
+_set_number("SCOUT_TEST_MAX_RESPONSE_BYTES", "MAX_RESPONSE_BYTES", int)
+_set_number("SCOUT_TEST_MAX_CONCURRENT", "MAX_CONCURRENT_REQUESTS", int)
+_set_number("SCOUT_TEST_RATE_LIMIT_CALLS", "RATE_LIMIT_MAX_CALLS", int)
+_set_number("SCOUT_TEST_RATE_LIMIT_WINDOW", "RATE_LIMIT_WINDOW_SECONDS", float)
+
+if any(
+    name in os.environ
+    for name in ("SCOUT_TEST_RATE_LIMIT_CALLS", "SCOUT_TEST_RATE_LIMIT_WINDOW")
+):
+    server._TOOL_RATE_LIMITER = server.SlidingWindowRateLimiter(
+        server.RATE_LIMIT_MAX_CALLS,
+        server.RATE_LIMIT_WINDOW_SECONDS,
+    )
+if "SCOUT_TEST_MAX_CONCURRENT" in os.environ:
+    server._HTTP_IN_FLIGHT = server.InFlightLimiter(server.MAX_CONCURRENT_REQUESTS)
 
 server.run()

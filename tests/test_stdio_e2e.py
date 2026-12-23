@@ -41,7 +41,7 @@ def string_branch(property_schema: dict[str, Any]) -> dict[str, Any]:
 def test_stdio_initialize_version_tools_and_input_schemas() -> None:
     with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
         initialization = client.initialize()
-        assert initialization["serverInfo"]["version"] == "0.1.9"
+        assert initialization["serverInfo"]["version"] == "0.1.10"
         assert initialization["protocolVersion"] == "2025-06-18"
 
         tools = client.list_tools()
@@ -297,14 +297,13 @@ def test_stdio_cp936_without_banner_suppression_has_valid_utf8_stderr() -> None:
         assert client.returncode == 0
 
 
-def test_stdio_actual_read_timeout_is_reported_as_tool_error() -> None:
+def test_stdio_actual_read_timeout_is_not_retried_as_ambiguous() -> None:
     with FakeUpstream() as upstream:
-        upstream.enqueue(StubReply(200, SUCCESS_SEARCH, delay=0.8))
+        upstream.enqueue(StubReply(200, SUCCESS_SEARCH, delay=1.2))
         with McpStdioClient(
             upstream.base_url,
             extra_env={
                 "SCOUT_TEST_READ_TIMEOUT": "0.25",
-                "SCOUT_TEST_MAX_ATTEMPTS": "1",
             },
         ) as client:
             client.initialize()
@@ -314,10 +313,11 @@ def test_stdio_actual_read_timeout_is_reported_as_tool_error() -> None:
             result = tool_result(response)
             assert result.get("isError") is True
             text = tool_text(response)
-            assert "Timeout" in text
-            assert "after 1 attempts" in text
+            assert "ReadTimeout" in text
+            assert "unconfirmed outcome" in text
+            assert "Not retrying" in text
             assert len(upstream.requests) == 1
-            assert elapsed < 0.75
+            assert elapsed < 1.1
 
 
 def test_stdio_preserves_nonempty_search_results_in_structured_content() -> None:

@@ -3,8 +3,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import httpx2
 import pytest
-import requests
 
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -19,7 +19,10 @@ def block_real_network(monkeypatch: pytest.MonkeyPatch) -> None:
     def forbidden(*args: object, **kwargs: object) -> None:
         raise AssertionError("tests must not call the real network")
 
-    monkeypatch.setattr(requests.sessions.Session, "request", forbidden)
+    async def forbidden_async(*args: object, **kwargs: object) -> None:
+        raise AssertionError("tests must not call the real network")
+
+    monkeypatch.setattr(httpx2.AsyncClient, "send", forbidden_async)
 
 
 @pytest.fixture(autouse=True)
