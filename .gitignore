@@ -1,12 +1,36 @@
-# Python-generated files
+# Local user prompts and private working material must not be uploaded.
+/1.PRD/用户prompt/
+/PRIVACY/
+/TMP/
+
+# Python environments, bytecode, and tool caches.
+/.venv/
+**/.venv/
 __pycache__/
-*.py[oc]
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 build/
 dist/
-wheels/
-*.egg-info
+*.egg-info/
 
-# Virtual environments
-.venv
+# Credentials and local environment files.
+.env
+.env.*
+*.key
+api_key.txt
+secrets.*
 
+# Raw test artifacts may contain private paths or credentials.
+**/raw/
+*.raw.log
 
+# Editor, operating-system, and agent working traces.
+.DS_Store
+Thumbs.db
+.workbuddy/
+.zcode/
+.zcodeignore
+.idea/
+.vscode/
