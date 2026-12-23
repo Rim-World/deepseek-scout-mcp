@@ -1,0 +1,12 @@
+FINAL ACCEPTANCE TREE REPOSITORY GATE
+scope: final bookkeeping tree with reviewer report, final docs, artifacts, and evidence logs
+started: 2026-12-24 00:05:39
+command_local: python 8.TEST/CI-CD/check_repository.py
+PASS: 596 repository checks passed (local complete mode)
+local_exit_code: 0
+command_ci_mode: GITHUB_ACTIONS=true python 8.TEST/CI-CD/check_repository.py
+PASS: 592 repository checks passed (CI fresh-clone mode)
+ci_mode_exit_code: 0
+
+note: counts are bound to this candidate file set and link tree; any later file change can change the count.
+finished: 2026-12-24 00:05:40

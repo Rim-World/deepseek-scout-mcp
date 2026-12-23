@@ -49,6 +49,7 @@ REQUIRED = [
     "4.ADR/003-保持stdio并禁用FastMCP启动横幅.md",
     "4.ADR/004-仅通过GitHub-fork交付0.1.9.md",
     "4.ADR/005-日期字段原样透传.md",
+    "4.ADR/006-不跟随重定向并补全终止尝试的Retry-After说明.md",
     "5.SDD/SDD.md",
     "5.SDD/001-总体设计.md",
     "5.SDD/002-工具服务组件.md",

@@ -1,0 +1,13 @@
+SANITIZED FINAL v3 EVIDENCE - local environment paths normalized; test output otherwise complete.
+Final v3: loopback-only redirect E2E; 82 passed in 33.05s; exit_code 0.
+FINAL PYTEST RUN v3 (raw)
+started: 2026-12-24 00:00:28
+source: editable deepseek-scout-mcp 0.1.9 with allow_redirects=False, final-attempt Retry-After check, and loopback-only redirect E2E
+pytest: python -m pytest -q -p no:cacheprovider 9.SRC/tests
+
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed in 33.05s
+
+finished: 2026-12-24 00:01:03
+exit_code: 0

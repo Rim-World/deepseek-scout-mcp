@@ -1,0 +1,24 @@
+GITHUB ACTIONS FINAL-CODE CI EVIDENCE
+repository: Rim-World/deepseek-scout-mcp
+workflow: CI
+run_id: 51373741388
+url: https://github.com/Rim-World/deepseek-scout-mcp/actions/runs/51373741388
+event: push
+headSha: d3468f2b7af966177872ee4afab1006416e48a77
+title: fix: reject redirects and clarify terminal Retry-After errors
+status: completed
+conclusion: success
+started_at_utc: 2026-12-23T15:50:24Z
+updated_at_utc: 2026-12-23T15:51:15Z
+jobs:
+  - Python 3.12 on ubuntu-latest: success
+  - Python 3.12 on windows-latest: success
+  - Python 3.14 on ubuntu-latest: success
+  - Python 3.14 on windows-latest: success
+  - Repository gate: success
+
+verified from job logs:
+  - uv.lock locked dependencies: fastmcp==4.1.0, fastmcp-slim==4.1.0, mcp==2.3.0, pydantic==2.14.1, requests==2.34.2
+  - 4 source jobs each reported: 82 passed
+  - Repository gate: PASS: 554 repository checks passed (CI fresh-clone mode)
+purpose: final code with allow_redirects=False and terminal Retry-After limit context.
