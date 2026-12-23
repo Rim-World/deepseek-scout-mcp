@@ -132,6 +132,8 @@ Windows 路径写在 JSON 中时要转义反斜杠，也可以使用正斜杠。
 
 错误消息包含 HTTP 状态码、从上游 `error.message` / `error.type` / `error.code` 提取的有界摘要（总详情上限 300 字符）、可用的请求 ID 和 `attempt N/3`。非 JSON 错误体只显示「response body is not valid JSON」，不回显 HTML 或原始响应体；2xx 但不是合法 JSON 对象时同样变为 `ToolError`。最终错误由 FastMCP 作为 `isError=true` 返回，不向客户端泄漏原始解码堆栈。
 
+FastMCP 以 `strict_input_validation=True` 创建。`count` 不接受布尔值或数字字符串，`need_content` 不接受 0/1；类型错误在发送 HTTP 前返回 `isError=true`。
+
 工具以异步流式 HTTP 读取响应。每次 HTTP 尝试的连接超时是 **10 秒**，相邻读取等待超时是 **60 秒**，写入与连接池等待各 **10 秒**。这些是单次网络操作的超时；一次工具调用还有独立的 **120 秒总时限**，覆盖全部尝试、响应读取和退避等待：
 
 - 每次工具调用最多发出 **3 次 HTTP 尝试**。退避等待也计入 120 秒。剩余时间不够等待或发出下一次尝试时，服务返回说明总时限的 `ToolError`，不再重试。
