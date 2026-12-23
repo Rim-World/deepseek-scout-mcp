@@ -1,30 +1,58 @@
 # DeepSeek Scout MCP
 
-![PyPI](https://img.shields.io/pypi/v/deepseek-scout-mcp)
-![Python](https://img.shields.io/pypi/pyversions/deepseek-scout-mcp)
+![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![MCP](https://img.shields.io/badge/MCP-stdio-2f6feb)
 
-把 [DeepSeek 的网页搜索与网页抓取接口](https://api-docs.deepseek.com/zh-cn/guides/search) 封装成 MCP 工具，让任何支持 MCP 的客户端（Claude Desktop、Cursor、魔搭社区等）直接获得**联网搜索**与**网页抓取**能力。
+把 [DeepSeek 的网页搜索与网页抓取接口](https://api-docs.deepseek.com/zh-cn/guides/search) 封装成本地 stdio MCP 工具，让支持 MCP 的客户端获得两项能力：`deepseek_search` 搜索公开网页，`deepseek_fetch` 抓取单个网页并返回 Markdown。
 
-底层是 DeepSeek 自研搜索引擎 —— 长期为 DeepSeek 网页端与 API 端提供搜索能力，每天稳定处理全球数亿次搜索请求。
+本目录是 [`Rim-World/deepseek-scout-mcp`](https://github.com/Rim-World/deepseek-scout-mcp) 的可安装源码根，当前版本 **0.1.9**，来自 [`weigu77/deepseek-scout-mcp`](https://github.com/weigu77/deepseek-scout-mcp) 的 fork。上游历史、架构取舍和逐次变更见源码 [CHANGELOG.md](CHANGELOG.md) 与项目根目录的 [版本日志](../7.ChangeLog/ChangeLog.md)。
 
-**为什么值得用**
+> **发布范围**：0.1.9 仅存在于本项目 fork 的源码、标签与构建产物，没有发布到 PyPI。2026-12-23 查询时，上游 PyPI 最新仍是 **0.1.7**；`uvx deepseek-scout-mcp@latest` 或 `pip install deepseek-scout-mcp` 得到的是上游包，不含本仓库 0.1.9 的修复。不要把这几种安装方式当作本分支的安装方法。
 
-- **覆盖广**：AI 原生通用搜索引擎，索引全球千亿级网页，支持多语言搜索
-- **质量高**：实时返回高相关、高权威、高时效的结果；每条结果自带 `rerank_score`（0～3）、`authority`（0～4）和发布日期（日粒度），便于二次筛选
-- **抗污染**：对 SEO 作弊、GEO 操纵与低质 AIGC 有专门的识别过滤机制，更倾向权威可信来源
-- **接入成本低**：以 stdio 方式运行，进程由客户端拉起、不占端口；API Key 走环境变量 `DEEPSEEK_API_KEY`，不写进代码；两个工具直连 DeepSeek，无中间状态与缓存，Search 与 Fetch 均为只读请求
+## 环境要求
 
-## 服务配置
+- Python `>=3.12`。0.1.9 的自动化测试在 Python 3.14.7 上执行；GitHub Actions 的测试矩阵覆盖 3.12 与 3.14。
+- 核心运行时依赖只有 `fastmcp>=4.1.0`、`pydantic>=2`、`requests>=2.31.0`；开发测试另需 pytest。
+- 一个 DeepSeek 官方 API Key。正常搜索与抓取按官方成功请求计费，封装不包含模型推理调用。
+
+## 从 fork 安装与运行
+
+仓库根是治理文档目录，Python 项目在 `9.SRC`。克隆后进入该目录：
+
+```bash
+git clone https://github.com/Rim-World/deepseek-scout-mcp.git
+cd deepseek-scout-mcp/9.SRC
+uv sync
+uv run deepseek-scout-mcp
+```
+
+也可以用 pip 安装当前 fork 的源码，入口相同：
+
+```bash
+python -m venv .venv
+# Windows 激活：.venv\Scripts\activate
+# Linux/macOS 激活：source .venv/bin/activate
+pip install -e .
+python -m deepseek_scout_mcp
+```
+
+服务只通过 stdin/stdout 使用 MCP，不监听端口。运行时由 MCP 客户端拉起，手工启动会等待协议输入。
+
+### MCP 客户端配置
+
+下面示例假设 `uv` 在客户端可见，并把占位路径替换为仓库根目录的绝对路径：
 
 ```json
 {
   "mcpServers": {
     "deepseek-scout": {
-      "command": "uvx",
+      "command": "uv",
       "args": [
-        "deepseek-scout-mcp@latest"
+        "run",
+        "--directory",
+        "<ABSOLUTE_PATH_TO_REPO>/9.SRC",
+        "deepseek-scout-mcp"
       ],
       "env": {
         "DEEPSEEK_API_KEY": "<YOUR_DEEPSEEK_API_KEY>"
@@ -34,187 +62,131 @@
 }
 ```
 
-把这段 JSON 放进客户端的 MCP 配置即可，`uvx` 会自动拉取并运行最新发布版。API Key 在 [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) 创建。
+Windows 路径写在 JSON 中时要转义反斜杠，也可以使用正斜杠。客户端的 GUI 进程找不到 `uv` 时，把 `command` 改成 `uv` 可执行文件的绝对路径。API Key 只在 [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) 创建，不要放进参数、代码或提交记录。
 
-## 安装
-
-```bash
-# 无需安装，uvx 直接运行（推荐）
-uvx deepseek-scout-mcp
-
-# 或安装为命令
-pip install deepseek-scout-mcp
-
-# 或从源码
-git clone https://github.com/weigu77/deepseek-scout-mcp
-cd deepseek-scout-mcp && pip install -e .
-```
+没有设置 `DEEPSEEK_API_KEY` 时，服务仍能完成 initialize 与 `tools/list`；调用任一工具会返回 `isError=true` 和配置提示，并且不会发送 HTTP 请求，也不会发出 `Bearer None`。
 
 ## 工具
 
+`tools/list` 只包含下面两个工具。它们都没有 API Key 参数；Key 只从服务进程的环境变量读取并去除首尾空白。
+
 ### `deepseek_search`
 
-按关键词搜索网页，返回结构化结果列表。
+按关键词搜索网页，返回上游的结构化 JSON 对象。
 
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
-| `query` | string | 是 | — | 搜索词，1～128 个字符，不能全为空白，支持下方[搜索语法](#搜索语法) |
-| `count` | integer | 否 | `10` | 返回结果条数，1～50 |
-| `ori_question` | string | 否 | `null` | 触发本次搜索的用户原始问题，有助于理解搜索意图 |
-| `localization` | string | 否 | `""` | 用于优先返回本地化搜索结果的 IP 地址 |
-| `need_content` | boolean | 否 | `false` | 是否在 `content` 中返回网页正文 |
+| `query` | string | 是 | — | 1～10000 个 Unicode 字符，不能全为空白；支持下方搜索语法，原样转发，不裁剪正常查询词 |
+| `count` | integer | 否 | `10` | 1～50 |
+| `ori_question` | string \| null | 否 | `null` | 触发搜索的原始问题，最多 10000 字符；空字符串或 `null` 不进入上游请求 |
+| `localization` | string | 否 | `""` | 用于优先返回本地化结果的 IP 地址；空字符串不进入上游请求，非空原样转发，本地不判断 IP 格式 |
+| `need_content` | boolean | 否 | `false` | 是否在每条结果中返回网页正文 `content` |
 
-> 返回体随 `count` 线性增长，`need_content: true` 还会为每条结果额外带上整篇正文。实测 `count: 10`、`need_content: false` 的 JSON 已约 11 KB，部分客户端会把它落盘成文件而无法直接内联。喂给模型时建议按需调小 `count`，只在确实需要正文时才开 `need_content`。
-
-返回 `results` 数组，每项字段：
+返回对象的 `results` 是结果数组，正常无匹配时为 `[]`，属于成功结果而不是错误。每条结果包含以下由上游定义的字段：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `rerank_score` | number | 排序分数，0～3，≥1.5 为优质结果 |
+| `rerank_score` | number | 排序分数，官方范围 0～3；大于等于 1.5 为优质结果 |
 | `title` | string | 标题 |
 | `url` | string | 结果链接 |
-| `snippet` | string | 短摘要（约 100～200 字符），适合前端展示 |
-| `summary` | string | 长摘要（约 600～800 字符），适合喂给模型 |
-| `content` | string | 网页正文，`need_content` 为 `false` 时为空字符串 |
-| `site_name` | string \| null | 站点名称 |
-| `site_icon` | string \| null | 站点图标 URL |
-| `date` | string \| null | 发布日期，**日粒度**：按北京时间切日，以当天 00:00（UTC+8）对应的 UTC 零点表示，如 `2026-10-26T16:00:00+00:00` 即北京时间 10-27。同一自然日内不同时刻发布的文章返回相同值，**不能**用来判断小时级新旧 |
-| `authority` | integer | 网页权威性，0～4（`-1` 表示未知），≥3 为极权威结果 |
+| `snippet` | string | 短摘要 |
+| `summary` | string | 长摘要 |
+| `content` | string | 网页正文；`need_content=false` 或正文缺失时为空字符串 |
+| `site_name` | string \| null | 站点名称，缺失为 `null` |
+| `site_icon` | string \| null | 站点图标 URL，缺失为 `null` |
+| `date` | string \| null | 发布时间，见下方日期说明 |
+| `authority` | integer | 网页权威性 0～4，`-1` 表示未知；大于等于 3 为极权威 |
 
-搜索正常结束但没有匹配结果时返回空数组。
+**日期字段的当前事实**：官方文档在 2026-12-23 写的是「统一为 UTC 的 RFC 3339 格式」。同一审计日通过官方 Search API 取得的 50 条样本却全部是日粒度的 `00:00:00+08:00`，例如 `2026-04-24T00:00:00+08:00`；MCP 样本还出现过 `null`。0.1.9 原样透传该字段，不转换成 UTC，也不重新计算日期。调用方不得假定固定时区偏移或小时级精度；需要严格时效判断时要结合原文页面核实。
+
+官方 Search 当前响应还在顶层带有 `type: "text"`。封装同样原样返回该额外字段，调用方读取 `results` 即可。参数范围与官方文档对应：[网页搜索与抓取指南](https://api-docs.deepseek.com/zh-cn/guides/search)、[Search API Reference](https://api-docs.deepseek.com/zh-cn/api/search)。
 
 ### `deepseek_fetch`
 
-抓取单个网页，以 Markdown 文本返回正文。
+抓取单个网页并返回 Markdown，不把 URL 转发之外的任何参数发送给上游。
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `url` | string | 是 | 网页地址，长度 ≤ 8192，必须为含 host 的 HTTP/HTTPS URL，且不携带用户名或密码 |
+| `url` | string | 是 | 1～8192 字符；含 host 的绝对 HTTP/HTTPS URL；不能携带 username/password、空白或控制字符。本地先校验，原字符串发到上游 |
 
-返回 `title`（缺失时为空字符串）与 `content`（Markdown 正文）。抓取结果受目标站点可用性与访问策略影响。
-
-> 实测部分中文门户的 App 内嵌页与动态渲染页抓不到正文：例如 `toutiao.com` 的文章页会返回 `failed to fetch URL`（对应下文 404）。这类失败重试通常无效，可以退回搜索结果里的 `summary`，或换用该内容在原始站点上的页面。这与 API Key、参数无关，属目标站点侧的访问策略。
+返回 `title`（缺失时为空字符串）与 `content`（Markdown 正文）。结果受目标站点可用性和访问策略影响；403、404 等不可重试错误由上游决定，封装不会绕过。详见 [Fetch API Reference](https://api-docs.deepseek.com/zh-cn/api/fetch)。
 
 ## 搜索语法
 
-`query` 中的操作符会原样传给 DeepSeek 搜索引擎，可在一条 query 中组合使用。
+`query` 中的操作符原样传给 DeepSeek 搜索服务，可以在一条 query 中组合。以下来自 2026-12-23 的官方指南：
 
-| 操作符 | 示例 | 说明 |
+| 操作符 | 示例 | 作用 |
 | --- | --- | --- |
-| `site:` | `DeepSeek site:github.com` | 限定站点；多个站点用空格分隔并以 `OR` 连接，如 `DeepSeek site:github.com OR site:huggingface.co` |
-| `-site:` | `DeepSeek -site:example.com` | 排除站点，多个用空格分隔 |
-| `-` | `DeepSeek -广告` | 排除含指定关键词的网页，多个用空格分隔 |
-| `-"..."` | `DeepSeek -"release notes"` | 排除含指定短语的网页，短语可含空格 |
-| `"..."` | `DeepSeek "精确短语"` | 精确匹配短语，多个用空格分隔 |
+| `site:` | `DeepSeek site:github.com` | 限定站点；多个站点写成 `site:github.com OR site:huggingface.co` |
+| `-site:` | `DeepSeek -site:example.com` | 排除站点 |
+| `-` | `DeepSeek -广告` | 排除含指定关键词的网页 |
+| `-"..."` | `DeepSeek -"release notes"` | 排除含指定短语的网页 |
+| `"..."` | `DeepSeek "精确短语"` | 精确匹配短语 |
 | `lang:` | `DeepSeek lang:zh,en` | 限定语言，多个用逗号分隔 |
-| `after:` | `DeepSeek after:2025` / `after:2025-01-01` | 限定发布日期之后 |
-| `before:` | `DeepSeek before:2026` / `before:2026-06-01` | 限定发布日期之前 |
+| `after:` | `DeepSeek after:2025` 或 `after:2025-01-01` | 限定发布日期之后 |
+| `before:` | `DeepSeek before:2026` 或 `before:2026-06-01` | 限定发布日期之前 |
 
-例如：
+## 错误处理、超时与重试
 
-```json
-{
-  "query": "DeepSeek 模型 site:github.com OR site:huggingface.co lang:zh after:2025",
-  "count": 10
-}
-```
+所有最终失败都作为 MCP 工具错误返回：结果含 `isError=true`，文本说明错误，不再把错误 JSON 当作成功的 `structuredContent`。成功的 2xx 响应若是合法 JSON 对象，则原样返回，不删除未知字段、不转换 `date`、不把空结果判错。
 
-## 错误处理
+错误消息包含 HTTP 状态码、从上游 `error.message` / `error.type` / `error.code` 提取的有界摘要（总详情上限 300 字符）、可用的请求 ID 和 `attempt N/3`。非 JSON 错误体只显示「response body is not valid JSON」，不回显 HTML 或原始响应体；2xx 但不是合法 JSON 对象时同样变为 `ToolError`。最终错误由 FastMCP 作为 `isError=true` 返回，不向客户端泄漏原始解码堆栈。
 
-接口错误以 DeepSeek 原始错误 JSON（OpenAI 兼容格式）返回，例如：
+每次 HTTP 尝试显式设置 **连接超时 10 秒、读取超时 60 秒**。一次工具调用的重试规则如下：
 
-```json
-{
-  "error": {
-    "message": "'count' must be between 1 and 50",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "invalid_request_error"
-  }
-}
-```
+- 最多尝试 **3 次**（初次加 2 次重试）。只有 HTTP `408`、`429`、`500～599` 和 `requests` 传输异常（连接失败、读取超时等）会重试。
+- `400`、`401`、`402`、`403`、`404`、`413` 和其他非 2xx 状态不重试，只发送 1 次请求。
+- 没有可用 `Retry-After` 时，第一次失败后等待 1.0 秒，第二次失败后等待 2.0 秒；无法解析的 `Retry-After` 同样退回该指数退避。
+- HTTP 响应提供合法 `Retry-After`（非负秒数或 HTTP-date）且等待不超过 30.0 秒时按其等待；大于 30.0 秒时不再重试，直接返回说明等待上限的错误。`Retry-After: 0` 会立即重试。
+- 多次尝试的读取超时可能让总耗时超过 60 秒。本封装只做失败后的有限重试，不做主动 QPS 节流或熔断。
 
-| 状态码 | 含义 |
-| --- | --- |
-| 400 | 请求头或请求体不合法（JSON 格式错误、字段值无效等） |
-| 401 | API Key 缺失或无效 —— 检查 `DEEPSEEK_API_KEY` 是否注入 |
-| 402 | 账号余额不足 |
-| 403 | Fetch 请求被安全策略拒绝 |
-| 404 | Fetch 未获取到可用正文（URL 不可用、被拦截、内容类型不支持等） |
-| 408 / 429 / 5xx | 读取超时、超出 QPS、服务端错误 —— **等待后重试** |
+上游当前错误码含义（2026-12-23 官方指南）：
+
+| 状态码 | 含义 | 0.1.9 行为 |
+| --- | --- | --- |
+| 400 | 请求头或请求体不合法 | 不重试，工具错误 |
+| 401 | API Key 缺失或无效；本地缺 Key 通常先被拦截 | 不重试，工具错误 |
+| 402 | 账号余额不足 | 不重试，工具错误 |
+| 403 | Fetch 被安全策略拒绝 | 不重试，工具错误 |
+| 404 | Fetch 未取得可用内容 | 不重试，工具错误 |
+| 408 | 读取请求体超时 | 有界重试 |
+| 413 | 请求体超过大小限制 | 不重试，工具错误 |
+| 429 | 超过账号或目标域限速 | 按 Retry-After 或退避有界重试 |
+| 500～599 | 服务端错误或下游超时 | 有界重试 |
 
 ## 限速与计费
 
-- Search 与 Fetch **分别独立限速**，各 **5 QPS**（账号粒度，与使用哪个 Key 无关）；Fetch 还对目标域名另有 QPS 限制。
-- 按**成功请求次数**计费，不按 token 或结果条数：两者均为 **5 元 / 1000 次**。仅 HTTP 200 且有结果（Search 的 `results` 非空、Fetch 返回正文）的请求才计费，失败、无结果、超时不计费。`count` 不影响价格。
-- 详见 [官方文档](https://api-docs.deepseek.com/zh-cn/guides/search)。
+以下为 2026-12-23 的官方说明，是上游账号规则，不是本封装自动实现的额度：
 
-## 本地运行
+- 每账号 Search 与 Fetch 分别独立限速：**Search 100 QPS、Fetch 25 QPS**；Fetch 还按目标域名有限速。QPS 按账号计算，与使用哪个 Key 无关。本封装没有并发或 QPS 控制，多个进程共享账号额度时仍可能收到 429。
+- 单价为每 1000 次成功请求 5 元，Search 与 Fetch 相同。只有 HTTP 200 且产生结果才计费：Search 的 `results` 非空，Fetch 返回正文。请求失败、搜索无结果、超时不计费；`count` 不影响单价。
+- 封装只调用这两个只读 API，没有额外 LLM 调用。实际账单以平台为准。
+
+## 安全与数据流
+
+- **仅 stdio**：`run()` 调用 `mcp.run(transport="stdio", show_banner=False)`，不打开本地端口，也不启动 HTTP 服务。关闭启动横幅是因为它在中文 Windows cp936 下可能向 stderr 写非法 UTF-8 字节并破坏握手。
+- **Key 只在环境**：`DEEPSEEK_API_KEY` 每次工具调用读取一次并去首尾空白，不进入工具 Schema、请求体、返回错误、stdout 或 stderr 日志。日志只记录重试状态码、异常类名、等待秒数和尝试序号。
+- **固定出站目标**：只向 `https://api.deepseek.com` 的 `/v1/tools/search` 与 `/v1/tools/fetch` 发送 HTTPS POST。基础 URL 不能被工具参数或环境改写；测试通过只在测试进程中运行的替身改内存常量，不改变生产入口。
+- **URL 由官方抓取**：`deepseek_fetch` 在本机只做语法校验，然后把 URL 交给 DeepSeek API；本进程不访问目标 URL。因此本封装没有将任意 URL 传给本机内网的能力，但 URL 本身会发送给 DeepSeek。
+- **无持久化**：不写数据库、缓存或配置文件，进程退出不保留业务数据。重试只在一次工具调用内发生。
+- **数据去向**：`query`、`ori_question`、`localization`、待抓 URL 会发送给 DeepSeek 服务端，适用其公开条款和隐私政策；不要提交敏感内容进行搜索或抓取。
+- **依赖**：直接运行时依赖 `fastmcp`、`pydantic`、`requests`；没有新增重试库或遥测。pytest 只在开发依赖组，不进入运行时导入。
+
+## 本地测试与治理
+
+测试位于本目录 `tests/`：单元测试用 mock 验证参数、Key、状态码、超时参数、重试等待与错误摘要；端到端测试启动真实 MCP stdio 子进程和仅本机回环的假上游，验证握手、Schema、两个成功路径、失败映射、`PYTHONIOENCODING=cp936` 的 stderr 字节和实际读取超时。自动化套件从不访问真实 DeepSeek API，也不读取项目外 Key 文件。真实官方调用的日期、次数和结论单独记录在验证报告中。
 
 ```bash
-pip install -e .
-python -m deepseek_scout_mcp
-# 或
-uvx deepseek-scout-mcp
+# 在 9.SRC 内
+uv sync
+uv run pytest -q
+
+# 在项目根目录运行仓库门禁（结构、版本、文档链接、敏感信息与源码边界）
+python 8.TEST/CI-CD/check_repository.py
 ```
 
-以 stdio 方式启动，由 MCP 客户端通过上面的配置拉起进程。调试时可手工喂 JSON-RPC 消息，或直接用：
+项目的需求、计划、原始审计、ADR、设计、规格、历史版本日志、测试登记与产物分别见根目录 `1.PRD` 至 `10.OUTPUT`。规范性契约见 [SPEC 索引](../6.SPEC/SPEC.md)，原始审计见 [0.1.8 审阅与实测报告](../3.DOCS/001-R-0.1.8原始版本审阅与实测报告.md)，测试登记见 [TEST.md](../8.TEST/TEST.md)，构建产物见 [OUTPUT.md](../10.OUTPUT/OUTPUT.md)。
 
-```bash
-DEEPSEEK_API_KEY=sk-xxxx uvx deepseek-scout-mcp
-```
+## 许可与来源
 
-## 已知问题
-
-### 走魔搭托管地址 + fastmcp 系客户端时报 `handshake protocol era`
-
-现象：
-
-```text
-mcp.shared.exceptions.MCPError: this connection serves the handshake protocol era;
-requests carrying the 2026-07-28 envelope are not accepted on it
-```
-
-原因：这条错误由**魔搭网关**返回，与本包无关（本包代码里没有这段字符串）。魔搭托管地址 `https://mcp.api-inference.modelscope.net/<id>/mcp` 只服务握手时代协议（`2025-06-18`），而 fastmcp 的客户端默认 `mode="auto"`，连接时会先探测 `server/discover` 并切到 `2026-07-28` 协议，之后每个请求都被网关拒绝。
-
-影响范围：
-
-- **本地 stdio 方式（本 README 推荐的配置）不受影响** —— 不经过任何网关
-- 只讲握手时代协议的客户端（Claude Desktop、Cursor 等）也不受影响
-- 会中招的是**代码里**用了 fastmcp 系客户端、又没有指定协议模式的情况，典型是 LangChain 的 `MCPAdapter`
-
-绕过方法：显式用 `mode="legacy"` 预构建客户端，再交给 `MCPAdapter`：
-
-```python
-from fastmcp import Client
-from fastmcp.client.transports import StreamableHttpTransport
-from langchain.mcp import MCPAdapter
-
-client = Client(
-    StreamableHttpTransport("https://mcp.api-inference.modelscope.net/<id>/mcp"),
-    mode="legacy",
-)
-async with MCPAdapter(target=client) as adapter:
-    tools = await adapter.list_tools()
-```
-
-该规避属于客户端侧设置，**没法写进 MCP 客户端的 JSON 配置**，只能在代码里改；若魔搭网关后续支持新版协议，此问题会自动消失。
-
-## 安全与信任
-
-下面每条都能在本仓库代码里直接核对，主要位于 `src/deepseek_scout_mcp/server.py`：
-
-- **不开放网络端口**：只以 stdio 运行（`mcp.run(transport="stdio")`），由 MCP 客户端拉起子进程通信，不监听任何本地端口，没有 HTTP 入口。
-- **API Key 不经过工具参数**：`_headers()` 在每次发请求时从环境变量 `DEEPSEEK_API_KEY` 读取，tools 的入参里没有 Key 字段——模型既读不到也传不进 Key；代码不写日志、不落盘。
-- **本包只访问一个域名**：仅调用 `https://api.deepseek.com` 的 `/v1/tools/search` 与 `/v1/tools/fetch` 两个只读接口，代码内没有遥测、埋点或版本检查（依赖库自身的网络行为以其文档为准）。
-- **`url` 由 DeepSeek 侧抓取**：`deepseek_fetch` 只是把 URL 转发给 API，本机不会自行发起请求，所以不存在借本包做 SSRF 打到你内网或 localhost 的路径。
-- **无状态**：不建缓存、不写本地数据库，进程退出后不留数据。
-- **依赖面小**：运行时依赖只有 `fastmcp` 与 `requests`（见 `pyproject.toml`），许可为 MIT。
-- **数据流向需知**：`query`、`ori_question`、`localization` 和待抓取的 URL 都会发送给 DeepSeek 服务端，适用其公开的服务条款与隐私政策，接口细节见[官方文档](https://api-docs.deepseek.com/zh-cn/guides/search)。敏感内容请勿用于搜索或抓取。
-
-## 相关链接
-
-- [DeepSeek 网页搜索与抓取指南](https://api-docs.deepseek.com/zh-cn/guides/search)
-- [Search API Reference](https://api-docs.deepseek.com/zh-cn/api/search) · [Fetch API Reference](https://api-docs.deepseek.com/zh-cn/api/fetch)
-- [GitHub 仓库](https://github.com/weigu77/deepseek-scout-mcp) · [PyPI](https://pypi.org/project/deepseek-scout-mcp/) · [问题反馈](https://github.com/weigu77/deepseek-scout-mcp/issues)
-- [MCP 协议](https://modelcontextprotocol.io) · [FastMCP](https://github.com/jlowin/fastmcp)
+原项目作者 `weigu77`，MIT 许可，许可证见 [LICENSE](LICENSE)。本 fork 保留原 Git 历史和作者署名；问题追踪与版本发布以本 fork 为准。

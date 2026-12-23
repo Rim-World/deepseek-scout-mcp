@@ -1,0 +1,13 @@
+SANITIZED EVIDENCE COPY - local environment paths normalized; test output otherwise complete.
+Final: updated editable package 0.1.9; 80 passed; exit_code 0.
+FINAL PYTEST RUN (raw)
+started: 2026-12-23 23:18:18
+source: editable deepseek-scout-mcp 0.1.9 at 9.SRC
+pytest: python -m pytest -q -p no:cacheprovider 9.SRC/tests
+
+........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed in 28.33s
+
+finished: 2026-12-23 23:18:47
+exit_code: 0

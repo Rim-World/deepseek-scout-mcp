@@ -1,0 +1,23 @@
+SANITIZED WHEEL EVIDENCE SUMMARY - one successful official Search call; no API key or raw result content included.
+LIVE SEARCH SMOKE VIA WHEEL-INSTALLED CONSOLE ENTRYPOINT
+started_at=2026-12-23T23:22:14+08:00
+entrypoint=deepseek-scout-mcp.exe
+installed_server_matches_built_source=True
+installed_server_sha256=44bca1b82156d9804dbdf774c52ee00488e11d7b2d898399d2d280a8b5cec5f8
+initialize.serverInfo.version=0.1.9
+tools=['deepseek_search', 'deepseek_fetch']
+search.isError=false
+search.elapsed_s=0.47
+search.results=1
+search.title_nonempty=True
+search.url_nonempty=True
+search.snippet_chars=187
+search.summary_chars=1636
+search.content_is_empty=True
+search.date=2026-04-24T00:00:00+08:00
+stderr_bytes=162
+stderr_strict_utf8=True
+stderr_replacement_chars=0
+exit_code=0
+finished_at=2026-12-23T23:22:23+08:00
+SUCCESS: wheel-installed console entrypoint completed one live Search call

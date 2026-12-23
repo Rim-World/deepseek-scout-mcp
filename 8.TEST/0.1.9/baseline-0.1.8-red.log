@@ -1,0 +1,2320 @@
+SANITIZED EVIDENCE COPY - local environment paths normalized; test output otherwise complete.
+Baseline: original 0.1.8 behavior before edits; 68 failed, 12 passed; exit_code 1.
+BASELINE RED TEST RUN (v2; corrected identity assertions)
+started: 2026-12-23 23:07:56
+source: 0.1.8 server.py before behavior edits
+pytest: python -m pytest -q -p no:cacheprovider 9.SRC/tests
+
+FFFFFFF.FFFFFFFFF...F.FFFFFFFFFFFFF.....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF. [ 90%]
+FFFFFFF.                                                                 [100%]
+================================== FAILURES ===================================
+_________ test_missing_api_key_returns_tool_error_before_http[search] _________
+
+operation = 'search'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B6F4FBB0>
+
+    @pytest.mark.parametrize("operation", ["search", "fetch"])
+    def test_missing_api_key_returns_tool_error_before_http(
+        operation: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+        stub = install_post(monkeypatch, make_response(401, error_body("authentication failed")))
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:108: Failed
+_________ test_missing_api_key_returns_tool_error_before_http[fetch] __________
+
+operation = 'fetch'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B70F8770>
+
+    @pytest.mark.parametrize("operation", ["search", "fetch"])
+    def test_missing_api_key_returns_tool_error_before_http(
+        operation: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+        stub = install_post(monkeypatch, make_response(401, error_body("authentication failed")))
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:108: Failed
+_____________ test_blank_api_key_returns_tool_error_before_http[] _____________
+
+blank = ''
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B703EE70>
+
+    @pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+    def test_blank_api_key_returns_tool_error_before_http(
+        blank: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("DEEPSEEK_API_KEY", blank)
+        stub = install_post(monkeypatch, make_response(401, error_body("authentication failed")))
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:125: Failed
+___________ test_blank_api_key_returns_tool_error_before_http[   ] ____________
+
+blank = '   '
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72607C0>
+
+    @pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+    def test_blank_api_key_returns_tool_error_before_http(
+        blank: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("DEEPSEEK_API_KEY", blank)
+        stub = install_post(monkeypatch, make_response(401, error_body("authentication failed")))
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:125: Failed
+___________ test_blank_api_key_returns_tool_error_before_http[\t\n] ___________
+
+blank = '\t\n'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7261040>
+
+    @pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+    def test_blank_api_key_returns_tool_error_before_http(
+        blank: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("DEEPSEEK_API_KEY", blank)
+        stub = install_post(monkeypatch, make_response(401, error_body("authentication failed")))
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:125: Failed
+_____________ test_api_key_is_trimmed_and_never_added_to_payload ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7216050>
+
+    def test_api_key_is_trimmed_and_never_added_to_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "  unit-key-with-space  ")
+        stub = install_post(monkeypatch, make_response(200, SUCCESS_SEARCH))
+    
+        assert invoke_search() == SUCCESS_SEARCH
+    
+        call = stub.calls[0]
+>       assert call["headers"]["Authorization"] == "Bearer unit-key-with-space"
+E       AssertionError: assert 'Bearer   uni...-with-space  ' == 'Bearer unit-key-with-space'
+E         
+E         - Bearer unit-key-with-space
+E         + Bearer   unit-key-with-space  
+E         ?       ++                    ++
+
+9.SRC\tests\test_server_unit.py:139: AssertionError
+___________ test_successful_search_request_contract_and_passthrough ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7216850>
+
+    def test_successful_search_request_contract_and_passthrough(monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch, make_response(200, SUCCESS_SEARCH))
+    
+        result = invoke_search(
+            query="DeepSeek 文档",
+            count=2,
+            ori_question="原始问题",
+            localization="203.0.113.7",
+            need_content=True,
+        )
+    
+        assert result == SUCCESS_SEARCH
+        assert len(stub.calls) == 1
+        call = stub.calls[0]
+        assert call["url"] == "https://api.deepseek.com/v1/tools/search"
+        assert call["headers"] == {
+            "Authorization": "Bearer unit-test-key",
+            "Content-Type": "application/json",
+        }
+        assert call["json"] == {
+            "query": "DeepSeek 文档",
+            "count": 2,
+            "need_content": True,
+            "ori_question": "原始问题",
+            "localization": "203.0.113.7",
+        }
+>       assert call["timeout"] == EXPECTED_TIMEOUT
+               ^^^^^^^^^^^^^^^
+E       KeyError: 'timeout'
+
+9.SRC\tests\test_server_unit.py:170: KeyError
+___________ test_successful_fetch_request_contract_and_passthrough ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72426C0>
+
+    def test_successful_fetch_request_contract_and_passthrough(monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch, make_response(200, SUCCESS_FETCH))
+        url = "https://example.com/articles/one?q=%E6%B5%8B%E8%AF%95#part"
+    
+        result = server.deepseek_fetch(url)
+    
+        assert result == SUCCESS_FETCH
+        assert len(stub.calls) == 1
+        call = stub.calls[0]
+        assert call["url"] == "https://api.deepseek.com/v1/tools/fetch"
+        assert call["json"] == {"url": url}
+        assert call["headers"] == {
+            "Authorization": "Bearer unit-test-key",
+            "Content-Type": "application/json",
+        }
+>       assert call["timeout"] == EXPECTED_TIMEOUT
+               ^^^^^^^^^^^^^^^
+E       KeyError: 'timeout'
+
+9.SRC\tests\test_server_unit.py:202: KeyError
+__________ test_search_count_outside_documented_range_is_rejected[0] __________
+
+count = 0
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7099E10>
+
+    @pytest.mark.parametrize("count", [0, 51, -1, 100])
+    def test_search_count_outside_documented_range_is_rejected(
+        count: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(count=count)
+
+9.SRC\tests\test_server_unit.py:212: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B70ABB50>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': 0, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_________ test_search_count_outside_documented_range_is_rejected[51] __________
+
+count = 51
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7098750>
+
+    @pytest.mark.parametrize("count", [0, 51, -1, 100])
+    def test_search_count_outside_documented_range_is_rejected(
+        count: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(count=count)
+
+9.SRC\tests\test_server_unit.py:212: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B70973E0>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': 51, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_________ test_search_count_outside_documented_range_is_rejected[-1] __________
+
+count = -1
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B6FD75F0>
+
+    @pytest.mark.parametrize("count", [0, 51, -1, 100])
+    def test_search_count_outside_documented_range_is_rejected(
+        count: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(count=count)
+
+9.SRC\tests\test_server_unit.py:212: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B7096030>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': -1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_________ test_search_count_outside_documented_range_is_rejected[100] _________
+
+count = 100
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72F3650>
+
+    @pytest.mark.parametrize("count", [0, 51, -1, 100])
+    def test_search_count_outside_documented_range_is_rejected(
+        count: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(count=count)
+
+9.SRC\tests\test_server_unit.py:212: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B70CC130>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': 100, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+__________________ test_invalid_query_is_rejected_locally[] ___________________
+
+query = ''
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7128350>
+
+    @pytest.mark.parametrize("query", ["", " ", "   \t\n", "x" * 10001])
+    def test_invalid_query_is_rejected_locally(query: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(query=query)
+
+9.SRC\tests\test_server_unit.py:222: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B70CE350>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': '', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+__________________ test_invalid_query_is_rejected_locally[ ] __________________
+
+query = ' '
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B70B1B20>
+
+    @pytest.mark.parametrize("query", ["", " ", "   \t\n", "x" * 10001])
+    def test_invalid_query_is_rejected_locally(query: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(query=query)
+
+9.SRC\tests\test_server_unit.py:222: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B7108600>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': ' ', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_______________ test_invalid_query_is_rejected_locally[   \t\n] _______________
+
+query = '   \t\n'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7278F70>
+
+    @pytest.mark.parametrize("query", ["", " ", "   \t\n", "x" * 10001])
+    def test_invalid_query_is_rejected_locally(query: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(query=query)
+
+9.SRC\tests\test_server_unit.py:222: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B71287D0>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': '   \t\n', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_______________ test_invalid_query_is_rejected_locally[query3] ________________
+
+query = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72A7610>
+
+    @pytest.mark.parametrize("query", ["", " ", "   \t\n", "x" * 10001])
+    def test_invalid_query_is_rejected_locally(query: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(query=query)
+
+9.SRC\tests\test_server_unit.py:222: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B7128710>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'xxxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_____________ test_ori_question_over_10000_characters_is_rejected _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B70CAAD0>
+
+    def test_ori_question_over_10000_characters_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError):
+>           invoke_search(ori_question="x" * 10001)
+
+9.SRC\tests\test_server_unit.py:239: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B72A7C50>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', ...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/search
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+______ test_invalid_fetch_url_is_rejected_without_echoing_credentials[] _______
+
+url = ''
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7230AD0>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B73493D0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': ''}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_____ test_invalid_fetch_url_is_rejected_without_echoing_credentials[   ] _____
+
+url = '   '
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7230DE0>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B734A650>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': '   '}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[ftp://example.com/file] _
+
+url = 'ftp://example.com/file'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7231240>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B7232820>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'ftp://example.com/file'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[file:///C:/Windows/win.ini] _
+
+url = 'file:///C:/Windows/win.ini'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B70FD9B0>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B72327B0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'file:///C:/Windows/win.ini'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[/relative/path] _
+
+url = '/relative/path'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7231780>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B72498B0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': '/relative/path'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[https:///missing-host] _
+
+url = 'https:///missing-host'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72301A0>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B724A5D0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https:///missing-host'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://user:secret@example.com/path] _
+
+url = 'https://user:secret@example.com/path'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7232040>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727D5B0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https://user:secret@example.com/path'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://user@example.com/path] _
+
+url = 'https://user@example.com/path'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7232580>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727ECF0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https://user@example.com/path'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://example.com/a b] _
+
+url = 'https://example.com/a b'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7232900>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727F590>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https://example.com/a b'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[ https://example.com/] _
+
+url = ' https://example.com/'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7232E40>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727D790>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': ' https://example.com/'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://example.com/\nnext] _
+
+url = 'https://example.com/\nnext'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72333F0>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727D610>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https://example.com/\nnext'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_ test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://example.com:not-a-port/path] _
+
+url = 'https://example.com:not-a-port/path'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7233AF0>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727E210>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https://example.com:not-a-port/path'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+____ test_invalid_fetch_url_is_rejected_without_echoing_credentials[url12] ____
+
+url = 'https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7233E70>
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "ftp://example.com/file",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "https:///missing-host",
+            "https://user:secret@example.com/path",
+            "https://user@example.com/path",
+            "https://example.com/a b",
+            " https://example.com/",
+            "https://example.com/\nnext",
+            "https://example.com:not-a-port/path",
+            "https://example.com/" + "a" * 8192,
+        ],
+    )
+    def test_invalid_fetch_url_is_rejected_without_echoing_credentials(
+        url: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        stub = install_post(monkeypatch)
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch(url)
+
+9.SRC\tests\test_server_unit.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:95: in deepseek_fetch
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B727EED0>
+url = 'https://api.deepseek.com/v1/tools/fetch'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'url': 'https://ex...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+>           raise AssertionError(f"unexpected HTTP request to {url}")
+E           AssertionError: unexpected HTTP request to https://api.deepseek.com/v1/tools/fetch
+
+9.SRC\tests\test_server_unit.py:75: AssertionError
+_________ test_non_retryable_http_status_returns_tool_error_once[302] _________
+
+status = 302
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B709DEF0>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+_________ test_non_retryable_http_status_returns_tool_error_once[400] _________
+
+status = 400
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B71397F0>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+_________ test_non_retryable_http_status_returns_tool_error_once[401] _________
+
+status = 401
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7233B60>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+_________ test_non_retryable_http_status_returns_tool_error_once[402] _________
+
+status = 402
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72332A0>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+_________ test_non_retryable_http_status_returns_tool_error_once[403] _________
+
+status = 403
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7232900>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+_________ test_non_retryable_http_status_returns_tool_error_once[404] _________
+
+status = 404
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B709E970>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+_________ test_non_retryable_http_status_returns_tool_error_once[413] _________
+
+status = 413
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7232F90>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [302, 400, 401, 402, 403, 404, 413])
+    def test_non_retryable_http_status_returns_tool_error_once(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body(f"denied with {status}", "invalid_request_error")),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:312: Failed
+________ test_retryable_http_status_retries_then_returns_success[408] _________
+
+status = 408
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139B00>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 599])
+    def test_retryable_http_status_retries_then_returns_success(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body("temporary failure", "server_error")),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...erver_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'server_error',
+E                    'message': 'temporary failure',
+E                    'param': None,
+E                    'type': 'server_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:334: AssertionError
+________ test_retryable_http_status_retries_then_returns_success[429] _________
+
+status = 429
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139CC0>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 599])
+    def test_retryable_http_status_retries_then_returns_success(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body("temporary failure", "server_error")),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...erver_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'server_error',
+E                    'message': 'temporary failure',
+E                    'param': None,
+E                    'type': 'server_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:334: AssertionError
+________ test_retryable_http_status_retries_then_returns_success[500] _________
+
+status = 500
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139EF0>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 599])
+    def test_retryable_http_status_retries_then_returns_success(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body("temporary failure", "server_error")),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...erver_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'server_error',
+E                    'message': 'temporary failure',
+E                    'param': None,
+E                    'type': 'server_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:334: AssertionError
+________ test_retryable_http_status_retries_then_returns_success[502] _________
+
+status = 502
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B713A120>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 599])
+    def test_retryable_http_status_retries_then_returns_success(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body("temporary failure", "server_error")),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...erver_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'server_error',
+E                    'message': 'temporary failure',
+E                    'param': None,
+E                    'type': 'server_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:334: AssertionError
+________ test_retryable_http_status_retries_then_returns_success[503] _________
+
+status = 503
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B713A350>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 599])
+    def test_retryable_http_status_retries_then_returns_success(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body("temporary failure", "server_error")),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...erver_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'server_error',
+E                    'message': 'temporary failure',
+E                    'param': None,
+E                    'type': 'server_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:334: AssertionError
+________ test_retryable_http_status_retries_then_returns_success[599] _________
+
+status = 599
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B713A580>
+sleeps = []
+
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 599])
+    def test_retryable_http_status_retries_then_returns_success(
+        status: int, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(status, error_body("temporary failure", "server_error")),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...erver_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'server_error',
+E                    'message': 'temporary failure',
+E                    'param': None,
+E                    'type': 'server_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:334: AssertionError
+_______ test_persistent_http_500_has_three_attempts_and_explicit_error ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B713A7B0>
+sleeps = []
+
+    def test_persistent_http_500_has_three_attempts_and_explicit_error(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            *(make_response(500, error_body("still broken", "server_error")) for _ in range(3)),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:348: Failed
+___________ test_transport_exception_retries_then_succeeds[Timeout] ___________
+
+exception_type = <class 'requests.exceptions.Timeout'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B72301A0>
+sleeps = []
+
+    @pytest.mark.parametrize("exception_type", [requests.Timeout, requests.ConnectionError])
+    def test_transport_exception_retries_then_succeeds(
+        exception_type: type[requests.RequestException],
+        monkeypatch: pytest.MonkeyPatch,
+        sleeps: list[float],
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            exception_type("temporary transport failure"),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+               ^^^^^^^^^^^^^^^
+
+9.SRC\tests\test_server_unit.py:371: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B71B36B0>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+            raise AssertionError(f"unexpected HTTP request to {url}")
+        outcome = self.responses.pop(0)
+        if isinstance(outcome, BaseException):
+>           raise outcome
+E           requests.exceptions.Timeout: temporary transport failure
+
+9.SRC\tests\test_server_unit.py:78: Timeout
+_______ test_transport_exception_retries_then_succeeds[ConnectionError] _______
+
+exception_type = <class 'requests.exceptions.ConnectionError'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139550>
+sleeps = []
+
+    @pytest.mark.parametrize("exception_type", [requests.Timeout, requests.ConnectionError])
+    def test_transport_exception_retries_then_succeeds(
+        exception_type: type[requests.RequestException],
+        monkeypatch: pytest.MonkeyPatch,
+        sleeps: list[float],
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            exception_type("temporary transport failure"),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+               ^^^^^^^^^^^^^^^
+
+9.SRC\tests\test_server_unit.py:371: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B71B39B0>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+            raise AssertionError(f"unexpected HTTP request to {url}")
+        outcome = self.responses.pop(0)
+        if isinstance(outcome, BaseException):
+>           raise outcome
+E           requests.exceptions.ConnectionError: temporary transport failure
+
+9.SRC\tests\test_server_unit.py:78: ConnectionError
+_______ test_persistent_timeout_returns_tool_error_after_three_attempts _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139780>
+sleeps = []
+
+    def test_persistent_timeout_returns_tool_error_after_three_attempts(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            *(requests.Timeout("still slow") for _ in range(3)),
+        )
+    
+        with pytest.raises(ToolError) as caught:
+>           invoke_search()
+
+9.SRC\tests\test_server_unit.py:385: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:72: in deepseek_search
+    response = requests.post(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_server_unit.PostStub object at 0x000002F2B71B1370>
+url = 'https://api.deepseek.com/v1/tools/search'
+kwargs = {'headers': {'Authorization': 'Bearer unit-test-key', 'Content-Type': 'application/json'}, 'json': {'query': 'hello', 'count': 1, 'need_content': False}}
+
+    def __call__(self, url: str, **kwargs: Any) -> requests.Response:
+        self.calls.append({"url": url, **kwargs})
+        if not self.responses:
+            raise AssertionError(f"unexpected HTTP request to {url}")
+        outcome = self.responses.pop(0)
+        if isinstance(outcome, BaseException):
+>           raise outcome
+E           requests.exceptions.Timeout: still slow
+
+9.SRC\tests\test_server_unit.py:78: Timeout
+____________ test_non_json_502_response_is_sanitized_after_retries ____________
+
+self = <Response [502]>, kwargs = {}
+
+    def json(self, **kwargs: Any) -> Any:
+        r"""Decodes the JSON response body (if any) as a Python object.
+    
+        This may return a dictionary, list, etc. depending on what is in the response.
+    
+        :param \*\*kwargs: Optional arguments that ``json.loads`` takes.
+        :raises requests.exceptions.JSONDecodeError: If the response body does not
+            contain valid json.
+        """
+    
+        if not self.encoding and self.content and len(self.content) > 3:
+            # No encoding set. JSON RFC 4627 section 3 states we should expect
+            # UTF-8, -16 or -32. Detect which one to use; If the detection or
+            # decoding fails, fall back to `self.text` (using charset_normalizer to make
+            # a best guess).
+            encoding = guess_json_utf(self.content)
+            if encoding is not None:
+                try:
+                    return complexjson.loads(self.content.decode(encoding), **kwargs)
+                except UnicodeDecodeError:
+                    # Wrong UTF codec detected; usually because it's not UTF-8
+                    # but some other 8-bit codec.  This is an RFC violation,
+                    # and the server didn't bother to tell us what codec *was*
+                    # used.
+                    pass
+                except JSONDecodeError as e:
+                    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+    
+        try:
+>           return complexjson.loads(self.text, **kwargs)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+<AUDIT_TEMP>\venv-src-latest\Lib\site-packages\requests\models.py:1116: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+<LOCAL_APP_DATA>\Python\cpython-3.14.7-windows-x86_64-none\Lib\json\__init__.py:352: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+<LOCAL_APP_DATA>\Python\cpython-3.14.7-windows-x86_64-none\Lib\json\decoder.py:345: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.decoder.JSONDecoder object at 0x000002F2B05A5160>
+s = '<html><body>bad gateway secret-marker</body></html>', idx = 0
+
+    def raw_decode(self, s, idx=0):
+        """Decode a JSON document from ``s`` (a ``str`` beginning with
+        a JSON document) and return a 2-tuple of the Python
+        representation and the index in ``s`` where the document ended.
+    
+        This can be used to decode a JSON document from a string that may
+        have extraneous data at the end.
+    
+        """
+        try:
+            obj, end = self.scan_once(s, idx)
+        except StopIteration as err:
+>           raise JSONDecodeError("Expecting value", s, err.value) from None
+E           json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+<LOCAL_APP_DATA>\Python\cpython-3.14.7-windows-x86_64-none\Lib\json\decoder.py:363: JSONDecodeError
+
+During handling of the above exception, another exception occurred:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139160>
+sleeps = []
+
+    def test_non_json_502_response_is_sanitized_after_retries(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        html = b"<html><body>bad gateway secret-marker</body></html>"
+        stub = install_post(
+            monkeypatch,
+            *(make_response(502, raw=html) for _ in range(3)),
+        )
+    
+        with pytest.raises(ToolError) as caught:
+>           server.deepseek_fetch("https://example.com")
+
+9.SRC\tests\test_server_unit.py:404: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\src\deepseek_scout_mcp\server.py:100: in deepseek_fetch
+    return response.json()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Response [502]>, kwargs = {}
+
+    def json(self, **kwargs: Any) -> Any:
+        r"""Decodes the JSON response body (if any) as a Python object.
+    
+        This may return a dictionary, list, etc. depending on what is in the response.
+    
+        :param \*\*kwargs: Optional arguments that ``json.loads`` takes.
+        :raises requests.exceptions.JSONDecodeError: If the response body does not
+            contain valid json.
+        """
+    
+        if not self.encoding and self.content and len(self.content) > 3:
+            # No encoding set. JSON RFC 4627 section 3 states we should expect
+            # UTF-8, -16 or -32. Detect which one to use; If the detection or
+            # decoding fails, fall back to `self.text` (using charset_normalizer to make
+            # a best guess).
+            encoding = guess_json_utf(self.content)
+            if encoding is not None:
+                try:
+                    return complexjson.loads(self.content.decode(encoding), **kwargs)
+                except UnicodeDecodeError:
+                    # Wrong UTF codec detected; usually because it's not UTF-8
+                    # but some other 8-bit codec.  This is an RFC violation,
+                    # and the server didn't bother to tell us what codec *was*
+                    # used.
+                    pass
+                except JSONDecodeError as e:
+                    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+    
+        try:
+            return complexjson.loads(self.text, **kwargs)
+        except JSONDecodeError as e:
+            # Catch JSON-related errors and raise as requests.JSONDecodeError
+            # This aliases json.JSONDecodeError and simplejson.JSONDecodeError
+>           raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+E           requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+<AUDIT_TEMP>\venv-src-latest\Lib\site-packages\requests\models.py:1120: JSONDecodeError
+___________ test_non_json_success_response_returns_tool_error_once ____________
+
+self = <Response [200]>, kwargs = {}
+
+    def json(self, **kwargs: Any) -> Any:
+        r"""Decodes the JSON response body (if any) as a Python object.
+    
+        This may return a dictionary, list, etc. depending on what is in the response.
+    
+        :param \*\*kwargs: Optional arguments that ``json.loads`` takes.
+        :raises requests.exceptions.JSONDecodeError: If the response body does not
+            contain valid json.
+        """
+    
+        if not self.encoding and self.content and len(self.content) > 3:
+            # No encoding set. JSON RFC 4627 section 3 states we should expect
+            # UTF-8, -16 or -32. Detect which one to use; If the detection or
+            # decoding fails, fall back to `self.text` (using charset_normalizer to make
+            # a best guess).
+            encoding = guess_json_utf(self.content)
+            if encoding is not None:
+                try:
+                    return complexjson.loads(self.content.decode(encoding), **kwargs)
+                except UnicodeDecodeError:
+                    # Wrong UTF codec detected; usually because it's not UTF-8
+                    # but some other 8-bit codec.  This is an RFC violation,
+                    # and the server didn't bother to tell us what codec *was*
+                    # used.
+                    pass
+                except JSONDecodeError as e:
+                    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+    
+        try:
+>           return complexjson.loads(self.text, **kwargs)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+<AUDIT_TEMP>\venv-src-latest\Lib\site-packages\requests\models.py:1116: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+<LOCAL_APP_DATA>\Python\cpython-3.14.7-windows-x86_64-none\Lib\json\__init__.py:352: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+<LOCAL_APP_DATA>\Python\cpython-3.14.7-windows-x86_64-none\Lib\json\decoder.py:345: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <json.decoder.JSONDecoder object at 0x000002F2B05A5160>
+s = '<html>not json</html>', idx = 0
+
+    def raw_decode(self, s, idx=0):
+        """Decode a JSON document from ``s`` (a ``str`` beginning with
+        a JSON document) and return a 2-tuple of the Python
+        representation and the index in ``s`` where the document ended.
+    
+        This can be used to decode a JSON document from a string that may
+        have extraneous data at the end.
+    
+        """
+        try:
+            obj, end = self.scan_once(s, idx)
+        except StopIteration as err:
+>           raise JSONDecodeError("Expecting value", s, err.value) from None
+E           json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+<LOCAL_APP_DATA>\Python\cpython-3.14.7-windows-x86_64-none\Lib\json\decoder.py:363: JSONDecodeError
+
+During handling of the above exception, another exception occurred:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139E10>
+sleeps = []
+
+    def test_non_json_success_response_returns_tool_error_once(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(monkeypatch, make_response(200, raw=b"<html>not json</html>"))
+    
+        with pytest.raises(ToolError) as caught:
+>           invoke_search()
+
+9.SRC\tests\test_server_unit.py:421: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+9.SRC\tests\test_server_unit.py:98: in invoke_search
+    return server.deepseek_search(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9.SRC\src\deepseek_scout_mcp\server.py:77: in deepseek_search
+    return response.json()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Response [200]>, kwargs = {}
+
+    def json(self, **kwargs: Any) -> Any:
+        r"""Decodes the JSON response body (if any) as a Python object.
+    
+        This may return a dictionary, list, etc. depending on what is in the response.
+    
+        :param \*\*kwargs: Optional arguments that ``json.loads`` takes.
+        :raises requests.exceptions.JSONDecodeError: If the response body does not
+            contain valid json.
+        """
+    
+        if not self.encoding and self.content and len(self.content) > 3:
+            # No encoding set. JSON RFC 4627 section 3 states we should expect
+            # UTF-8, -16 or -32. Detect which one to use; If the detection or
+            # decoding fails, fall back to `self.text` (using charset_normalizer to make
+            # a best guess).
+            encoding = guess_json_utf(self.content)
+            if encoding is not None:
+                try:
+                    return complexjson.loads(self.content.decode(encoding), **kwargs)
+                except UnicodeDecodeError:
+                    # Wrong UTF codec detected; usually because it's not UTF-8
+                    # but some other 8-bit codec.  This is an RFC violation,
+                    # and the server didn't bother to tell us what codec *was*
+                    # used.
+                    pass
+                except JSONDecodeError as e:
+                    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+    
+        try:
+            return complexjson.loads(self.text, **kwargs)
+        except JSONDecodeError as e:
+            # Catch JSON-related errors and raise as requests.JSONDecodeError
+            # This aliases json.JSONDecodeError and simplejson.JSONDecodeError
+>           raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+E           requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+<AUDIT_TEMP>\venv-src-latest\Lib\site-packages\requests\models.py:1120: JSONDecodeError
+________ test_non_object_success_response_returns_tool_error[payload0] ________
+
+payload = []
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7366900>
+sleeps = []
+
+    @pytest.mark.parametrize("payload", [[], ["result"], "text", 7, None])
+    def test_non_object_success_response_returns_tool_error(
+        payload: Any, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        # None means a literal JSON null response, not the helper's default success payload.
+        response = make_response(200, raw=json.dumps(payload).encode("utf-8"))
+        stub = install_post(monkeypatch, response)
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:438: Failed
+________ test_non_object_success_response_returns_tool_error[payload1] ________
+
+payload = ['result']
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7366040>
+sleeps = []
+
+    @pytest.mark.parametrize("payload", [[], ["result"], "text", 7, None])
+    def test_non_object_success_response_returns_tool_error(
+        payload: Any, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        # None means a literal JSON null response, not the helper's default success payload.
+        response = make_response(200, raw=json.dumps(payload).encode("utf-8"))
+        stub = install_post(monkeypatch, response)
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:438: Failed
+__________ test_non_object_success_response_returns_tool_error[text] __________
+
+payload = 'text'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7366200>
+sleeps = []
+
+    @pytest.mark.parametrize("payload", [[], ["result"], "text", 7, None])
+    def test_non_object_success_response_returns_tool_error(
+        payload: Any, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        # None means a literal JSON null response, not the helper's default success payload.
+        response = make_response(200, raw=json.dumps(payload).encode("utf-8"))
+        stub = install_post(monkeypatch, response)
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:438: Failed
+___________ test_non_object_success_response_returns_tool_error[7] ____________
+
+payload = 7
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7139550>
+sleeps = []
+
+    @pytest.mark.parametrize("payload", [[], ["result"], "text", 7, None])
+    def test_non_object_success_response_returns_tool_error(
+        payload: Any, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        # None means a literal JSON null response, not the helper's default success payload.
+        response = make_response(200, raw=json.dumps(payload).encode("utf-8"))
+        stub = install_post(monkeypatch, response)
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:438: Failed
+__________ test_non_object_success_response_returns_tool_error[None] __________
+
+payload = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B73662E0>
+sleeps = []
+
+    @pytest.mark.parametrize("payload", [[], ["result"], "text", 7, None])
+    def test_non_object_success_response_returns_tool_error(
+        payload: Any, monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        # None means a literal JSON null response, not the helper's default success payload.
+        response = make_response(200, raw=json.dumps(payload).encode("utf-8"))
+        stub = install_post(monkeypatch, response)
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:438: Failed
+__________ test_upstream_error_summary_is_bounded_and_has_request_id __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7366900>
+
+    def test_upstream_error_summary_is_bounded_and_has_request_id(
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(
+                400,
+                error_body("detail-" + "x" * 1000, "bad_request", "bad_parameter"),
+                headers={"X-Request-Id": "req_abc123"},
+            ),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:458: Failed
+_________________ test_retry_after_integer_seconds_is_honored _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7366C80>
+sleeps = []
+
+    def test_retry_after_integer_seconds_is_honored(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(429, error_body("slow down", "rate_limit_error"), headers={"Retry-After": "5"}),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...limit_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'rate_limit_error',
+E                    'message': 'slow down',
+E                    'param': None,
+E                    'type': 'rate_limit_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:480: AssertionError
+____________________ test_retry_after_http_date_is_honored ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B73674D0>
+sleeps = []
+
+    def test_retry_after_http_date_is_honored(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        retry_at = datetime.now(timezone.utc) + timedelta(seconds=12)
+        stub = install_post(
+            monkeypatch,
+            make_response(
+                429,
+                error_body("slow down", "rate_limit_error"),
+                headers={"Retry-After": format_datetime(retry_at, usegmt=True)},
+            ),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...limit_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'rate_limit_error',
+E                    'message': 'slow down',
+E                    'param': None,
+E                    'type': 'rate_limit_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:499: AssertionError
+________________ test_retry_after_over_limit_stops_immediately ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B73678C0>
+sleeps = []
+
+    def test_retry_after_over_limit_stops_immediately(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(429, error_body("slow down", "rate_limit_error"), headers={"Retry-After": "45"}),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       with pytest.raises(ToolError) as caught:
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ToolError
+
+9.SRC\tests\test_server_unit.py:514: Failed
+______________ test_invalid_retry_after_uses_exponential_backoff ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7367CB0>
+sleeps = []
+
+    def test_invalid_retry_after_uses_exponential_backoff(
+        monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+    ) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(429, error_body("slow down", "rate_limit_error"), headers={"Retry-After": "later"}),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...limit_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'rate_limit_error',
+E                    'message': 'slow down',
+E                    'param': None,
+E                    'type': 'rate_limit_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:534: AssertionError
+_____________________ test_zero_retry_after_is_respected ______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002F2B7365FD0>
+sleeps = []
+
+    def test_zero_retry_after_is_respected(monkeypatch: pytest.MonkeyPatch, sleeps: list[float]) -> None:
+        stub = install_post(
+            monkeypatch,
+            make_response(429, error_body("try now", "rate_limit_error"), headers={"Retry-After": "0"}),
+            make_response(200, SUCCESS_SEARCH),
+        )
+    
+>       assert invoke_search() == SUCCESS_SEARCH
+E       AssertionError: assert {'error': {'m...limit_error'}} == {'results': [..._level': True}
+E         
+E         Left contains 1 more item:
+E         {'error': {'code': 'rate_limit_error',
+E                    'message': 'try now',
+E                    'param': None,
+E                    'type': 'rate_limit_error'}}
+E         Right contains 4 more items:...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_server_unit.py:546: AssertionError
+____________ test_stdio_initialize_version_tools_and_input_schemas ____________
+
+    def test_stdio_initialize_version_tools_and_input_schemas() -> None:
+        with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
+            initialization = client.initialize()
+>           assert initialization["serverInfo"]["version"] == "0.1.9"
+E           AssertionError: assert '4.2.11' == '0.1.9'
+E             
+E             - 0.1.9
+E             + 4.2.11
+
+9.SRC\tests\test_stdio_e2e.py:44: AssertionError
+_______ test_stdio_missing_key_is_tool_error_and_makes_no_http_request ________
+
+    def test_stdio_missing_key_is_tool_error_and_makes_no_http_request() -> None:
+        with FakeUpstream() as upstream:
+            upstream.enqueue(StubReply(401, upstream_error("authentication failed")))
+            with McpStdioClient(upstream.base_url, api_key=None) as client:
+                client.initialize()
+                tools = client.list_tools()
+                assert {tool["name"] for tool in tools} == {"deepseek_search", "deepseek_fetch"}
+    
+                for name, arguments in (
+                    ("deepseek_search", {"query": "missing key", "count": 1}),
+                    ("deepseek_fetch", {"url": "https://example.com"}),
+                ):
+                    response = client.call_tool(name, arguments)
+                    result = tool_result(response)
+>                   assert result.get("isError") is True
+E                   assert False is True
+E                    +  where False = <built-in method get of dict object at 0x000002F2B73117C0>('isError')
+E                    +    where <built-in method get of dict object at 0x000002F2B73117C0> = {'content': [{'text': '{"error":{"message":"authentication failed","type":"invalid_request_error","param":null,"code":...{'message': 'authentication failed', 'type': 'invalid_request_error', 'param': None, 'code': 'invalid_request_error'}}}.get
+
+9.SRC\tests\test_stdio_e2e.py:128: AssertionError
+_____________ test_stdio_invalid_inputs_are_rejected_before_http ______________
+
+    def test_stdio_invalid_inputs_are_rejected_before_http() -> None:
+        invalid_calls: list[tuple[str, dict[str, Any]]] = [
+            ("deepseek_search", {"query": ""}),
+            ("deepseek_search", {"query": "   "}),
+            ("deepseek_search", {"query": "x" * 10001}),
+            ("deepseek_search", {"query": "hello", "count": 0}),
+            ("deepseek_search", {"query": "hello", "count": 51}),
+            ("deepseek_search", {"query": "hello", "ori_question": "x" * 10001}),
+            ("deepseek_fetch", {"url": ""}),
+            ("deepseek_fetch", {"url": "ftp://example.com/file"}),
+            ("deepseek_fetch", {"url": "https://user:secret@example.com/path"}),
+            ("deepseek_fetch", {"url": "https://example.com/" + "a" * 8192}),
+        ]
+        with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
+            client.initialize()
+            client.list_tools()
+    
+            for name, arguments in invalid_calls:
+                response = client.call_tool(name, arguments)
+                result = tool_result(response)
+>               assert result.get("isError") is True, (name, arguments, response)
+E               AssertionError: ('deepseek_search', {'query': ''}, {'jsonrpc': '2.0', 'id': 3, 'result': {'content': [{'text': '{"error":{"message":"u...age': 'unexpected request without a queued test reply', 'type': 'test_harness_error', 'code': 'test_harness_error'}}}})
+E               assert False is True
+E                +  where False = <built-in method get of dict object at 0x000002F2B73694C0>('isError')
+E                +    where <built-in method get of dict object at 0x000002F2B73694C0> = {'content': [{'text': '{"error":{"message":"unexpected request without a queued test reply","type":"test_harness_error...ssage': 'unexpected request without a queued test reply', 'type': 'test_harness_error', 'code': 'test_harness_error'}}}.get
+
+9.SRC\tests\test_stdio_e2e.py:154: AssertionError
+_______ test_stdio_upstream_errors_are_tool_errors_not_success_payloads _______
+
+    def test_stdio_upstream_errors_are_tool_errors_not_success_payloads() -> None:
+        with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
+            client.initialize()
+            upstream.enqueue(
+                StubReply(400, upstream_error("bad query from upstream", "invalid_request_error"))
+            )
+            response = client.call_tool("deepseek_search", {"query": "bad upstream case", "count": 1})
+            result = tool_result(response)
+>           assert result.get("isError") is True
+E           assert False is True
+E            +  where False = <built-in method get of dict object at 0x000002F2B725CE40>('isError')
+E            +    where <built-in method get of dict object at 0x000002F2B725CE40> = {'content': [{'text': '{"error":{"message":"bad query from upstream","type":"invalid_request_error","param":null,"code...message': 'bad query from upstream', 'type': 'invalid_request_error', 'param': None, 'code': 'invalid_request_error'}}}.get
+
+9.SRC\tests\test_stdio_e2e.py:168: AssertionError
+______ test_stdio_retries_429_then_succeeds_and_exhausts_persistent_500 _______
+
+    def test_stdio_retries_429_then_succeeds_and_exhausts_persistent_500() -> None:
+        with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
+            client.initialize()
+            upstream.enqueue(
+                StubReply(
+                    429,
+                    upstream_error("rate limited", "rate_limit_error"),
+                    headers={"Retry-After": "0"},
+                ),
+                StubReply(200, SUCCESS_SEARCH),
+                StubReply(
+                    500,
+                    upstream_error("backend down", "server_error"),
+                    headers={"Retry-After": "0"},
+                ),
+                StubReply(
+                    500,
+                    upstream_error("backend down", "server_error"),
+                    headers={"Retry-After": "0"},
+                ),
+                StubReply(
+                    503,
+                    upstream_error("backend unavailable", "server_error"),
+                    headers={"Retry-After": "0"},
+                ),
+            )
+    
+            response = client.call_tool("deepseek_search", {"query": "retry me", "count": 1})
+            result = tool_result(response)
+            assert result.get("isError", False) is False
+>           assert result["structuredContent"] == SUCCESS_SEARCH
+E           AssertionError: assert {'error': {'m...limit_error'}} == {'results': [..._level': True}
+E             
+E             Left contains 1 more item:
+E             {'error': {'code': 'rate_limit_error',
+E                        'message': 'rate limited',
+E                        'param': None,
+E                        'type': 'rate_limit_error'}}
+E             Right contains 4 more items:...
+E             
+E             ...Full output truncated, use '-vv' to show
+
+9.SRC\tests\test_stdio_e2e.py:215: AssertionError
+______________ test_stdio_non_json_502_is_a_sanitized_tool_error ______________
+
+    def test_stdio_non_json_502_is_a_sanitized_tool_error() -> None:
+        with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
+            client.initialize()
+            html = b"<html>bad gateway secret-marker</html>"
+            upstream.enqueue(
+                *(
+                    StubReply(502, raw=html, headers={"Retry-After": "0"})
+                    for _ in range(3)
+                )
+            )
+    
+            response = client.call_tool("deepseek_search", {"query": "bad gateway"})
+            result = tool_result(response)
+            assert result.get("isError") is True
+            text = tool_text(response)
+>           assert "HTTP 502" in text
+E           assert 'HTTP 502' in "Error calling tool 'deepseek_search': Expecting value: line 1 column 1 (char 0)"
+
+9.SRC\tests\test_stdio_e2e.py:247: AssertionError
+______ test_stdio_cp936_without_banner_suppression_has_valid_utf8_stderr ______
+
+    def test_stdio_cp936_without_banner_suppression_has_valid_utf8_stderr() -> None:
+        with FakeUpstream() as upstream:
+            with McpStdioClient(
+                upstream.base_url,
+                extra_env={"PYTHONIOENCODING": "cp936"},
+                remove_env=("FASTMCP_SHOW_SERVER_BANNER",),
+            ) as client:
+                initialization = client.initialize()
+                assert initialization["serverInfo"]["name"] == "DeepSeek Scout"
+                tools = client.list_tools()
+                assert {tool["name"] for tool in tools} == {"deepseek_search", "deepseek_fetch"}
+                upstream.enqueue(StubReply(200, SUCCESS_SEARCH))
+                response = client.call_tool("deepseek_search", {"query": "编码测试", "count": 1})
+                result = tool_result(response)
+                assert result.get("isError", False) is False
+                assert result["structuredContent"] == SUCCESS_SEARCH
+                assert upstream.requests[0]["body"]["query"] == "编码测试"
+    
+            raw_stderr = client.stderr_bytes()
+>           decoded = raw_stderr.decode("utf-8")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa8 in position 272: invalid start byte
+
+9.SRC\tests\test_stdio_e2e.py:273: UnicodeDecodeError
+__________ test_stdio_actual_read_timeout_is_reported_as_tool_error ___________
+
+    def test_stdio_actual_read_timeout_is_reported_as_tool_error() -> None:
+        with FakeUpstream() as upstream:
+            upstream.enqueue(StubReply(200, SUCCESS_SEARCH, delay=0.8))
+            with McpStdioClient(
+                upstream.base_url,
+                extra_env={
+                    "SCOUT_TEST_READ_TIMEOUT": "0.25",
+                    "SCOUT_TEST_MAX_ATTEMPTS": "1",
+                },
+            ) as client:
+                client.initialize()
+                started = time.monotonic()
+                response = client.call_tool("deepseek_search", {"query": "slow upstream"})
+                elapsed = time.monotonic() - started
+                result = tool_result(response)
+>               assert result.get("isError") is True
+E               assert False is True
+E                +  where False = <built-in method get of dict object at 0x000002F2B72EA400>('isError')
+E                +    where <built-in method get of dict object at 0x000002F2B72EA400> = {'content': [{'text': '{"results":[],"type":"text","date":"2026-12-21T00:00:00+08:00","extra_top_level":true}', 'type'...se, 'structuredContent': {'results': [], 'type': 'text', 'date': '2026-12-21T00:00:00+08:00', 'extra_top_level': True}}.get
+
+9.SRC\tests\test_stdio_e2e.py:293: AssertionError
+=========================== short test summary info ===========================
+FAILED 9.SRC\tests\test_server_unit.py::test_missing_api_key_returns_tool_error_before_http[search]
+FAILED 9.SRC\tests\test_server_unit.py::test_missing_api_key_returns_tool_error_before_http[fetch]
+FAILED 9.SRC\tests\test_server_unit.py::test_blank_api_key_returns_tool_error_before_http[]
+FAILED 9.SRC\tests\test_server_unit.py::test_blank_api_key_returns_tool_error_before_http[   ]
+FAILED 9.SRC\tests\test_server_unit.py::test_blank_api_key_returns_tool_error_before_http[\t\n]
+FAILED 9.SRC\tests\test_server_unit.py::test_api_key_is_trimmed_and_never_added_to_payload
+FAILED 9.SRC\tests\test_server_unit.py::test_successful_search_request_contract_and_passthrough
+FAILED 9.SRC\tests\test_server_unit.py::test_successful_fetch_request_contract_and_passthrough
+FAILED 9.SRC\tests\test_server_unit.py::test_search_count_outside_documented_range_is_rejected[0]
+FAILED 9.SRC\tests\test_server_unit.py::test_search_count_outside_documented_range_is_rejected[51]
+FAILED 9.SRC\tests\test_server_unit.py::test_search_count_outside_documented_range_is_rejected[-1]
+FAILED 9.SRC\tests\test_server_unit.py::test_search_count_outside_documented_range_is_rejected[100]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_query_is_rejected_locally[]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_query_is_rejected_locally[ ]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_query_is_rejected_locally[   \t\n]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_query_is_rejected_locally[query3]
+FAILED 9.SRC\tests\test_server_unit.py::test_ori_question_over_10000_characters_is_rejected
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[   ]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[ftp://example.com/file]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[file:///C:/Windows/win.ini]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[/relative/path]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[https:///missing-host]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://user:secret@example.com/path]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://user@example.com/path]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://example.com/a b]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[ https://example.com/]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://example.com/\nnext]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[https://example.com:not-a-port/path]
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_fetch_url_is_rejected_without_echoing_credentials[url12]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[302]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[400]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[401]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[402]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[403]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[404]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_retryable_http_status_returns_tool_error_once[413]
+FAILED 9.SRC\tests\test_server_unit.py::test_retryable_http_status_retries_then_returns_success[408]
+FAILED 9.SRC\tests\test_server_unit.py::test_retryable_http_status_retries_then_returns_success[429]
+FAILED 9.SRC\tests\test_server_unit.py::test_retryable_http_status_retries_then_returns_success[500]
+FAILED 9.SRC\tests\test_server_unit.py::test_retryable_http_status_retries_then_returns_success[502]
+FAILED 9.SRC\tests\test_server_unit.py::test_retryable_http_status_retries_then_returns_success[503]
+FAILED 9.SRC\tests\test_server_unit.py::test_retryable_http_status_retries_then_returns_success[599]
+FAILED 9.SRC\tests\test_server_unit.py::test_persistent_http_500_has_three_attempts_and_explicit_error
+FAILED 9.SRC\tests\test_server_unit.py::test_transport_exception_retries_then_succeeds[Timeout]
+FAILED 9.SRC\tests\test_server_unit.py::test_transport_exception_retries_then_succeeds[ConnectionError]
+FAILED 9.SRC\tests\test_server_unit.py::test_persistent_timeout_returns_tool_error_after_three_attempts
+FAILED 9.SRC\tests\test_server_unit.py::test_non_json_502_response_is_sanitized_after_retries
+FAILED 9.SRC\tests\test_server_unit.py::test_non_json_success_response_returns_tool_error_once
+FAILED 9.SRC\tests\test_server_unit.py::test_non_object_success_response_returns_tool_error[payload0]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_object_success_response_returns_tool_error[payload1]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_object_success_response_returns_tool_error[text]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_object_success_response_returns_tool_error[7]
+FAILED 9.SRC\tests\test_server_unit.py::test_non_object_success_response_returns_tool_error[None]
+FAILED 9.SRC\tests\test_server_unit.py::test_upstream_error_summary_is_bounded_and_has_request_id
+FAILED 9.SRC\tests\test_server_unit.py::test_retry_after_integer_seconds_is_honored
+FAILED 9.SRC\tests\test_server_unit.py::test_retry_after_http_date_is_honored
+FAILED 9.SRC\tests\test_server_unit.py::test_retry_after_over_limit_stops_immediately
+FAILED 9.SRC\tests\test_server_unit.py::test_invalid_retry_after_uses_exponential_backoff
+FAILED 9.SRC\tests\test_server_unit.py::test_zero_retry_after_is_respected - ...
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_initialize_version_tools_and_input_schemas
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_missing_key_is_tool_error_and_makes_no_http_request
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_invalid_inputs_are_rejected_before_http
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_upstream_errors_are_tool_errors_not_success_payloads
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_retries_429_then_succeeds_and_exhausts_persistent_500
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_non_json_502_is_a_sanitized_tool_error
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_cp936_without_banner_suppression_has_valid_utf8_stderr
+FAILED 9.SRC\tests\test_stdio_e2e.py::test_stdio_actual_read_timeout_is_reported_as_tool_error
+68 failed, 12 passed in 30.69s
+
+finished: 2026-12-23 23:08:28
+exit_code: 1

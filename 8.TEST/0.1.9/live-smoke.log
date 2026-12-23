@@ -1,0 +1,37 @@
+SANITIZED LIVE EVIDENCE SUMMARY - no API key or raw response content is included.
+Official API only; 2 successful calls (estimated CNY 0.01) + 1 unbilled HTTP 401 check.
+LIVE OFFICIAL API SMOKE VIA INSTALLED CONSOLE ENTRYPOINT
+started_at=2026-12-23T23:20:59+08:00
+entrypoint=deepseek-scout-mcp.exe
+initialize.protocolVersion=2025-06-18
+initialize.serverInfo.name=DeepSeek Scout
+initialize.serverInfo.version=0.1.9
+tools=['deepseek_search', 'deepseek_fetch']
+search.elapsed_s=0.52
+search.isError=false
+search.top_level_keys=['results', 'type']
+search.results=2
+search.all_rows_have_required_fields=True
+search.content_nonempty=0
+search.date_examples=[None, '2026-11-14T00:00:00+08:00']
+search.title_lengths=[92, 189]
+search.summary_lengths=[2026, 1930]
+fetch.elapsed_s=0.22
+fetch.isError=false
+fetch.title='网页搜索与抓取'
+fetch.content_chars=5957
+fetch.has_markdown_heading=True
+fetch.top_level_keys=['content', 'title']
+valid_session.stderr_bytes=162
+valid_session.stderr_strict_utf8=True
+valid_session.stderr_replacement_chars=0
+valid_session.exit_code=0
+invalid_key.elapsed_s=0.16
+invalid_key.isError=true
+invalid_key.contains_HTTP_401=true
+invalid_key.contains_attempt_1_of_3=true
+invalid_key.contains_authentication_detail=true
+invalid_session.stderr_strict_utf8=True
+invalid_session.exit_code=0
+finished_at=2026-12-23T23:21:05+08:00
+SUCCESS: 2 live successful calls + 1 live HTTP 401 error-mapping call

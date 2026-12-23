@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  source-tests:
+    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Sync project and development dependencies
+        run: uv sync --directory 9.SRC --python ${{ matrix.python-version }} --locked --group dev
+      - name: Run unit and MCP stdio end-to-end tests
+        run: uv run --directory 9.SRC --no-sync pytest -q
+
+  repository-gate:
+    name: Repository gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check structure, versions, links, secrets, and source boundaries
+        run: python 8.TEST/CI-CD/check_repository.py
