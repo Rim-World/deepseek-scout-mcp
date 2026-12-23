@@ -168,6 +168,7 @@ def test_successful_search_request_contract_and_passthrough(monkeypatch: pytest.
         "localization": "203.0.113.7",
     }
     assert call["timeout"] == EXPECTED_TIMEOUT
+    assert call["allow_redirects"] is False
 
 
 def test_search_omits_empty_optional_fields_and_keeps_query_unchanged(
@@ -200,6 +201,7 @@ def test_successful_fetch_request_contract_and_passthrough(monkeypatch: pytest.M
         "Content-Type": "application/json",
     }
     assert call["timeout"] == EXPECTED_TIMEOUT
+    assert call["allow_redirects"] is False
 
 
 @pytest.mark.parametrize("count", [0, 51, -1, 100])
@@ -520,6 +522,28 @@ def test_retry_after_over_limit_stops_immediately(
     assert "30" in message
     assert len(stub.calls) == 1
     assert sleeps == []
+
+
+def test_retry_after_over_limit_on_final_attempt_also_explains_limit(
+    monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+) -> None:
+    stub = install_post(
+        monkeypatch,
+        make_response(429, error_body("first wait", "rate_limit_error"), headers={"Retry-After": "0"}),
+        make_response(429, error_body("second wait", "rate_limit_error"), headers={"Retry-After": "0"}),
+        make_response(429, error_body("last wait", "rate_limit_error"), headers={"Retry-After": "45"}),
+    )
+
+    with pytest.raises(ToolError) as caught:
+        invoke_search()
+
+    message = str(caught.value)
+    assert "HTTP 429" in message
+    assert "Retry-After" in message
+    assert "30" in message
+    assert "attempt 3/3" in message
+    assert len(stub.calls) == 3
+    assert sleeps == [0.0, 0.0]
 
 
 def test_invalid_retry_after_uses_exponential_backoff(
