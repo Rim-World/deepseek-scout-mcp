@@ -191,7 +191,13 @@ def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            response = requests.post(url, headers=headers, json=payload, timeout=timeout)
+            response = requests.post(
+                url,
+                headers=headers,
+                json=payload,
+                timeout=timeout,
+                allow_redirects=False,
+            )
         except requests.RequestException as exc:
             if attempt >= MAX_ATTEMPTS:
                 raise ToolError(
@@ -212,14 +218,16 @@ def _request_json(endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
         status = response.status_code
         if not 200 <= status < 300:
             error_message = _format_http_error(response, attempt)
-            if not _is_retryable_status(status) or attempt >= MAX_ATTEMPTS:
+            if not _is_retryable_status(status):
                 raise ToolError(error_message)
             delay = _retry_delay(attempt, response)
             if delay > MAX_RETRY_DELAY_SECONDS:
                 raise ToolError(
                     f"{error_message} | Retry-After requires {delay:g}s, exceeding the "
-                    f"{MAX_RETRY_DELAY_SECONDS:g}s retry wait limit; not retried"
+                    f"{MAX_RETRY_DELAY_SECONDS:g}s retry wait limit; not retrying"
                 )
+            if attempt >= MAX_ATTEMPTS:
+                raise ToolError(error_message)
             logger.warning(
                 "DeepSeek API returned HTTP %s; retrying in %.2f s (attempt %s/%s)",
                 status,

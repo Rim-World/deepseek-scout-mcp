@@ -1,0 +1,18 @@
+GITHUB ACTIONS CI EVIDENCE
+repository: Rim-World/deepseek-scout-mcp
+workflow: CI
+run_id: 51369601548
+url: https://github.com/Rim-World/deepseek-scout-mcp/actions/runs/51369601548
+event: push
+headSha: 063f9269572e56a79cba8dc519c3e9a6ff170581
+title: fix: make repository gate valid on fresh checkouts
+status: completed
+conclusion: success
+jobs:
+  - Python 3.12 on ubuntu-latest: success
+  - Python 3.12 on windows-latest: success
+  - Python 3.14 on ubuntu-latest: success
+  - Python 3.14 on windows-latest: success
+  - Repository gate: success
+
+related earlier push run 51368947328: source jobs passed, repository gate failed on fresh clone because it required ignored local directories; fixed in commit 063f926 with CI fresh-clone mode.

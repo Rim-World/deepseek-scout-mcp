@@ -251,6 +251,28 @@ def test_stdio_non_json_502_is_a_sanitized_tool_error() -> None:
         assert len(upstream.requests) == 3
 
 
+def test_stdio_redirect_is_not_followed() -> None:
+    with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
+        client.initialize()
+        upstream.enqueue(
+            StubReply(
+                302,
+                upstream_error("redirect is not accepted", "redirect_error"),
+                headers={"Location": "https://example.com/redirect-target"},
+            )
+        )
+
+        response = client.call_tool("deepseek_search", {"query": "redirect check", "count": 1})
+        result = tool_result(response)
+        assert result.get("isError") is True
+        text = tool_text(response)
+        assert "HTTP 302" in text
+        assert "redirect is not accepted" in text
+        assert "attempt 1/3" in text
+        assert len(upstream.requests) == 1
+        assert upstream.requests[0]["path"] == "/v1/tools/search"
+
+
 def test_stdio_cp936_without_banner_suppression_has_valid_utf8_stderr() -> None:
     with FakeUpstream() as upstream:
         with McpStdioClient(

@@ -1,0 +1,23 @@
+SANITIZED FINAL WHEEL EVIDENCE - final rebuilt wheel installed in TMP wheel-venv; one successful official Search call; no API key or raw result content included.
+LIVE SEARCH SMOKE VIA WHEEL-INSTALLED CONSOLE ENTRYPOINT
+started_at=2026-12-23T23:47:30+08:00
+entrypoint=deepseek-scout-mcp.exe
+installed_server_matches_built_source=True
+installed_server_sha256=1b001bcd9ce2e8341813d85933e12eb4813bdc1ce1c40a759f66296014f76c40
+initialize.serverInfo.version=0.1.9
+tools=['deepseek_search', 'deepseek_fetch']
+search.isError=false
+search.elapsed_s=0.39
+search.results=1
+search.title_nonempty=True
+search.url_nonempty=True
+search.snippet_chars=187
+search.summary_chars=1636
+search.content_is_empty=True
+search.date=2026-04-24T00:00:00+08:00
+stderr_bytes=162
+stderr_strict_utf8=True
+stderr_replacement_chars=0
+exit_code=0
+finished_at=2026-12-23T23:47:34+08:00
+SUCCESS: wheel-installed console entrypoint completed one live Search call

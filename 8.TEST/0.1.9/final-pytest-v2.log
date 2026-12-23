@@ -1,0 +1,13 @@
+SANITIZED EVIDENCE COPY - local environment paths normalized; test output otherwise complete.
+Final v2: updated editable package 0.1.9 with allow_redirects=False and final-attempt Retry-After limit; 82 passed; exit_code 0.
+FINAL PYTEST RUN v2 (raw)
+started: 2026-12-23 23:45:55
+source: editable deepseek-scout-mcp 0.1.9 with redirect guard and final-attempt Retry-After check
+pytest: python -m pytest -q -p no:cacheprovider 9.SRC/tests
+
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed in 38.50s
+
+finished: 2026-12-23 23:46:36
+exit_code: 0
