@@ -4,11 +4,23 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+### Added
+
+- 新增独立工具 `deepseek_image_search`，复用 `POST /v1/tools/search` 与现有传输、错误映射、限流和调用安全策略。支持 `type=text_to_image` 以文搜图，以及 `type=image_to_image` 以图搜图并可附带辅助 `query`。
+- `image_to_image` 通过 `image` 对象接收查询图片：`image.url` 与 `image.base64` 必须且只能提供一个，`image.region` 可选，使用 `x_min`、`y_min`、`x_max`、`y_max` 的相对坐标。本地拒绝本机路径、非 HTTP(S) 图片 URL、不纯或解码超过 32 MiB 的 Base64、非法区域与超过 48 MiB 的序列化请求体，且不回显输入内容。
+- 默认 `response_format="compact"`：模型可见文本为带外部内容提示、来源页、图片临时链接与摘要的自定义 Markdown；`structuredContent` 为 `{sources, truncated}`，每个来源只保留规范化的来源页、文本字段与 `image` 中的非空 `url`、`thumbnail_url`、`originurl`、`image_alt`。compact 的 `count` 为 1～10，`need_content` 只能为 false。
+- 显式 `response_format="raw"` 原样透传上游对象，支持 `count` 1～50 与 `need_content=true`，保留图文混排的 `content`、完整摘要、评分与附加字段。
+- 阶段 A 只返回文本与链接：不下载结果图片或来源图像，不接收本机图片路径，不返回 MCP 图片块。临时图片链接有效期为 7 天，过期由 DeepSeek 图片服务返回 410。
+- 三个工具共享每进程任意滚动 60 秒最多 100 次调用与最多 8 次在途 HTTP 尝试；图片搜索沿用 120 秒总时限、16 MiB 响应上限、保守重试与取消规则。
+
 ### Changed
 
 - 采用分层许可：继承自 `weigu77/deepseek-scout-mcp` 的原始内容继续按 MIT 提供；本 fork 的原创新增内容采用 MITNC-1.0，完整范围与历史版本说明见 README 与 `LICENSE-MITNC-1.0`。`v0.1.11` 及更早的已发布版本仍为 MIT。
 - README 更新 fork 能力描述，写明与 DSH 官方相同的去除无用内容、截断固定长度摘要并允许查看原文的设计及实测范围。
 - README 补充 Claude Code 2.1.357 实测说明：默认 `compact` 的模型可见结果是规范化 JSON，含每条来源的 `snippet` 与 `summary`；DSH 显示 Markdown 来源列表。
+- 版本升为 `0.2.0`；源码文档说明 `deepseek_image_search` 的输入输出与阶段 A 边界。现有 `deepseek_search` 与 `deepseek_fetch` 的输入、默认返回与 raw 行为不变。
 
 ## [0.1.11] - 2026-12-24
 

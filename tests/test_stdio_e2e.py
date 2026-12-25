@@ -41,11 +41,15 @@ def string_branch(property_schema: dict[str, Any]) -> dict[str, Any]:
 def test_stdio_initialize_version_tools_and_input_schemas() -> None:
     with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
         initialization = client.initialize()
-        assert initialization["serverInfo"]["version"] == "0.1.11"
+        assert initialization["serverInfo"]["version"] == "0.2.0"
         assert initialization["protocolVersion"] == "2025-06-18"
 
         tools = client.list_tools()
-        assert [tool["name"] for tool in tools] == ["deepseek_search", "deepseek_fetch"]
+        assert [tool["name"] for tool in tools] == [
+            "deepseek_search",
+            "deepseek_fetch",
+            "deepseek_image_search",
+        ]
         by_name = {tool["name"]: tool for tool in tools}
 
         search_input = by_name["deepseek_search"]["inputSchema"]
@@ -87,7 +91,11 @@ def test_stdio_search_and_fetch_success_paths() -> None:
     with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
         client.initialize()
         tools = client.list_tools()
-        assert {tool["name"] for tool in tools} == {"deepseek_search", "deepseek_fetch"}
+        assert {tool["name"] for tool in tools} == {
+            "deepseek_search",
+            "deepseek_fetch",
+            "deepseek_image_search",
+        }
 
         upstream.enqueue(StubReply(200, SUCCESS_SEARCH))
         response = client.call_tool(
@@ -131,11 +139,16 @@ def test_stdio_missing_key_is_tool_error_and_makes_no_http_request() -> None:
         with McpStdioClient(upstream.base_url, api_key=None) as client:
             client.initialize()
             tools = client.list_tools()
-            assert {tool["name"] for tool in tools} == {"deepseek_search", "deepseek_fetch"}
+            assert {tool["name"] for tool in tools} == {
+                "deepseek_search",
+                "deepseek_fetch",
+                "deepseek_image_search",
+            }
 
             for name, arguments in (
                 ("deepseek_search", {"query": "missing key", "count": 1}),
                 ("deepseek_fetch", {"url": "https://example.com"}),
+                ("deepseek_image_search", {"type": "text_to_image", "query": "missing key"}),
             ):
                 response = client.call_tool(name, arguments)
                 result = tool_result(response)
@@ -299,7 +312,11 @@ def test_stdio_cp936_without_banner_suppression_has_valid_utf8_stderr() -> None:
             initialization = client.initialize()
             assert initialization["serverInfo"]["name"] == "DeepSeek Scout"
             tools = client.list_tools()
-            assert {tool["name"] for tool in tools} == {"deepseek_search", "deepseek_fetch"}
+            assert {tool["name"] for tool in tools} == {
+                "deepseek_search",
+                "deepseek_fetch",
+                "deepseek_image_search",
+            }
             upstream.enqueue(StubReply(200, SUCCESS_SEARCH))
             response = client.call_tool(
                 "deepseek_search", {"query": "编码测试", "count": 1, "response_format": "raw"}
