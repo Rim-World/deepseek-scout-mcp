@@ -185,7 +185,9 @@ def test_image_compact_is_default_projects_image_fields_and_uses_custom_markdown
         assert private_text not in exposed
 
 
+@pytest.mark.parametrize("search_type", ["text_to_image", "image_to_image"])
 def test_image_compact_include_all_links_restores_full_image_line(
+    search_type: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     raw = response(
@@ -196,10 +198,25 @@ def test_image_compact_include_all_links_restores_full_image_line(
             image=image_payload(),
         )
     )
-    stub = install_post(monkeypatch, make_response(200, raw), make_response(200, raw))
+    stub = install_post(
+        monkeypatch,
+        make_response(200, raw),
+        make_response(200, raw),
+        make_response(200, raw),
+    )
+    arguments: dict[str, Any] = (
+        {"query": "example"}
+        if search_type == "text_to_image"
+        else {"image": {"url": "https://example.com/query.png"}}
+    )
 
-    default_result = assert_compact(invoke_text())
-    all_result = assert_compact(invoke_text(include_all_image_links=True))
+    default_result = assert_compact(invoke(type=search_type, **arguments))
+    all_result = assert_compact(
+        invoke(type=search_type, include_all_image_links=True, **arguments)
+    )
+    explicit_false_result = assert_compact(
+        invoke(type=search_type, include_all_image_links=False, **arguments)
+    )
 
     expected_all = "\n\n".join(
         [
@@ -220,6 +237,7 @@ def test_image_compact_include_all_links_restores_full_image_line(
     assert "https://img.example.com/temporary-thumb" not in default_text
     assert "https://img.example.com/original.png" not in default_text
     assert all_result.content[0].text == expected_all
+    assert explicit_false_result.content[0].text == default_text
     assert all_result.structured_content == default_result.structured_content
     assert default_result.structured_content == {
         "sources": [
@@ -239,11 +257,12 @@ def test_image_compact_include_all_links_restores_full_image_line(
         ],
         "truncated": False,
     }
-    assert len(stub.calls) == 2
+    assert len(stub.calls) == 3
     for call in stub.calls:
+        assert "include_all_image_links" not in call["json"]
         assert call["json"] == {
-            "type": "text_to_image",
-            "query": "example",
+            "type": search_type,
+            **arguments,
             "count": 10,
             "need_content": False,
         }
@@ -269,7 +288,9 @@ def test_image_compact_include_all_links_restores_full_image_line(
         ),
     ],
 )
+@pytest.mark.parametrize("search_type", ["text_to_image", "image_to_image"])
 def test_image_compact_primary_link_falls_back_in_upstream_order(
+    search_type: str,
     image: dict[str, Any],
     expected_link: str,
     unexpected_links: tuple[str, ...],
@@ -278,7 +299,12 @@ def test_image_compact_primary_link_falls_back_in_upstream_order(
     raw = response(item(image=image))
     install_post(monkeypatch, make_response(200, raw))
 
-    result = assert_compact(invoke_text())
+    arguments: dict[str, Any] = (
+        {"query": "example"}
+        if search_type == "text_to_image"
+        else {"image": {"url": "https://example.com/query.png"}}
+    )
+    result = assert_compact(invoke(type=search_type, **arguments))
 
     text = result.content[0].text
     assert f"  Image: {expected_link} — alt: Poster alt\n" in text
@@ -295,15 +321,27 @@ def test_image_compact_primary_link_falls_back_in_upstream_order(
 
 @pytest.mark.parametrize("value", [1, 0, "true", "false", None, [], {}])
 @pytest.mark.parametrize("response_format", ["compact", "raw"])
+@pytest.mark.parametrize("search_type", ["text_to_image", "image_to_image"])
 def test_image_include_all_links_rejects_non_booleans_without_http(
+    search_type: str,
     value: Any,
     response_format: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     stub = install_post(monkeypatch)
 
-    with pytest.raises((ToolError, TypeError, ValueError)):
-        invoke_text(include_all_image_links=value, response_format=response_format)
+    arguments: dict[str, Any] = (
+        {"query": "example"}
+        if search_type == "text_to_image"
+        else {"image": {"url": "https://example.com/query.png"}}
+    )
+    with pytest.raises(ToolError, match="include_all_image_links must be a boolean"):
+        invoke(
+            type=search_type,
+            include_all_image_links=value,
+            response_format=response_format,
+            **arguments,
+        )
 
     assert stub.calls == []
 

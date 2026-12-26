@@ -219,40 +219,49 @@ def test_stdio_image_search_schema_and_default_compact_returns_only_text_links()
 def test_stdio_image_search_include_all_links_is_text_only_opt_in() -> None:
     with FakeUpstream() as upstream, McpStdioClient(upstream.base_url) as client:
         client.initialize()
-        upstream.enqueue(StubReply(200, SUCCESS_IMAGE_TEXT))
-        response = client.call_tool(
-            "deepseek_image_search",
-            {
-                "type": "text_to_image",
-                "query": "海报",
-                "include_all_image_links": True,
-            },
-        )
-        result = tool_result(response)
-        assert result.get("isError", False) is False
-        assert tool_text(response) == "\n\n".join(
-            [
-                NOTICE,
-                "Image sources:\n"
-                "- [Poster](https://example.com/posters/poster) — Image summary (2026-06-01T08:00:00+08:00)\n"
-                "  Image: [temporary image](https://img.example.com/temporary-original) · "
-                "[thumbnail](https://img.example.com/temporary-thumb) · "
-                "[page image](https://img.example.com/poster.png) — alt: Poster alt",
-                FOOTER,
-            ]
-        )
-        assert result["structuredContent"]["sources"][0]["image"] == {
-            "url": "https://img.example.com/temporary-original",
-            "thumbnail_url": "https://img.example.com/temporary-thumb",
-            "originurl": "https://img.example.com/poster.png",
-            "image_alt": "Poster alt",
-        }
-        assert upstream.requests[0]["body"] == {
-            "type": "text_to_image",
-            "query": "海报",
-            "count": 10,
-            "need_content": False,
-        }
+        cases = [
+            (
+                {"type": "text_to_image", "query": "海报"},
+                {"type": "text_to_image", "query": "海报", "count": 10, "need_content": False},
+            ),
+            (
+                {"type": "image_to_image", "image": {"url": "https://example.com/query.png"}},
+                {
+                    "type": "image_to_image",
+                    "image": {"url": "https://example.com/query.png"},
+                    "count": 10,
+                    "need_content": False,
+                },
+            ),
+        ]
+        for arguments, expected_body in cases:
+            upstream.enqueue(StubReply(200, SUCCESS_IMAGE_TEXT))
+            response = client.call_tool(
+                "deepseek_image_search",
+                {**arguments, "include_all_image_links": True},
+            )
+            result = tool_result(response)
+            assert result.get("isError", False) is False
+            assert tool_text(response) == "\n\n".join(
+                [
+                    NOTICE,
+                    "Image sources:\n"
+                    "- [Poster](https://example.com/posters/poster) — Image summary (2026-06-01T08:00:00+08:00)\n"
+                    "  Image: [temporary image](https://img.example.com/temporary-original) · "
+                    "[thumbnail](https://img.example.com/temporary-thumb) · "
+                    "[page image](https://img.example.com/poster.png) — alt: Poster alt",
+                    FOOTER,
+                ]
+            )
+            assert result["structuredContent"]["sources"][0]["image"] == {
+                "url": "https://img.example.com/temporary-original",
+                "thumbnail_url": "https://img.example.com/temporary-thumb",
+                "originurl": "https://img.example.com/poster.png",
+                "image_alt": "Poster alt",
+            }
+            assert upstream.requests[-1]["body"] == expected_body
+
+        assert len(upstream.requests) == 2
 
 
 def test_stdio_image_search_url_region_raw_and_base64_paths() -> None:
@@ -345,6 +354,17 @@ def test_stdio_image_search_invalid_inputs_are_rejected_before_http() -> None:
         {"type": "text_to_image", "query": "x", "response_format": "json"},
         {"type": "text_to_image", "query": "x", "include_all_image_links": "true"},
         {"type": "text_to_image", "query": "x", "include_all_image_links": 1},
+        {
+            "type": "text_to_image",
+            "query": "x",
+            "response_format": "raw",
+            "include_all_image_links": "true",
+        },
+        {
+            "type": "image_to_image",
+            "image": {"url": "https://example.com/a.png"},
+            "include_all_image_links": 1,
+        },
         {"type": "text_to_image", "query": "x", "file_path": "C:/secret/SECRET_EXTRA_MARKER/a.png"},
         {
             "type": "text_to_image",

@@ -15,8 +15,6 @@
 - **默认图片文本变更：** `deepseek_image_search` 的 `compact` 默认每个来源只显示一个主图片直链，按 `image.url`、`image.thumbnail_url`、`image.originurl` 顺序取第一个非空值。来源页、摘要、日期、提示头尾与尾注不变；只减少模型可见的重复图片地址，不下载、缩放、生成或存储图片。需要文字中显示全部图片链接时显式传 `include_all_image_links=true`；`structuredContent` 与 `raw` 保留全部链接，`deepseek_search` 与 `deepseek_fetch` 行为不变。
 - 版本升为 `0.3.0`；依赖与 Python 最低版本不变。
 
-### Documentation
-
 - README 改正图片 Base64 的调用说明：宿主生成的工具参数不会自动把聊天附件转换为 `image.base64`；能读取附件或本地图片的宿主、客户端或程序化调用方可以先编码。
 - README 的紧凑输出描述改为本项目自定义的模型可读布局，不再以 DSH 的展示格式作为通用规范；宿主如何显示文本块与 `structuredContent` 记为互操作观察。
 - README 补充 2026-12-26 两次实网调用事实：以文搜图和以图搜图各调用 1 次，均返回 10 条，MCP 侧延迟约 1～1.5 秒；删去把上游相关性、内容安全与去重写成包装器承诺或缺陷的措辞。
