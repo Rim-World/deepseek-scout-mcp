@@ -34,7 +34,7 @@ from fastmcp.server.middleware import Middleware
 from fastmcp.tools import ToolResult
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 logger = logging.getLogger(__name__)
 
@@ -806,12 +806,17 @@ def _validate_search_mode(response_format: str, count: int, need_content: bool) 
 
 
 def _validate_image_search_mode(
-    response_format: str, count: int, need_content: bool
+    response_format: str,
+    count: int,
+    need_content: bool,
+    include_all_image_links: bool,
 ) -> None:
     if response_format != "compact" and response_format != "raw":
         raise ToolError('response_format must be "compact" or "raw"')
     if not isinstance(need_content, bool):
         raise ToolError("need_content must be a boolean")
+    if not isinstance(include_all_image_links, bool):
+        raise ToolError("include_all_image_links must be a boolean")
     if response_format == "compact":
         if (
             isinstance(count, bool)
@@ -937,10 +942,13 @@ def _build_image_search_request(
     localization: str,
     need_content: bool,
     response_format: str,
+    include_all_image_links: bool,
 ) -> dict[str, Any]:
     if search_type != "text_to_image" and search_type != "image_to_image":
         raise ToolError('type must be "text_to_image" or "image_to_image"')
-    _validate_image_search_mode(response_format, count, need_content)
+    _validate_image_search_mode(
+        response_format, count, need_content, include_all_image_links
+    )
     if ori_question is not None:
         if not isinstance(ori_question, str) or len(ori_question) > 10000:
             raise ToolError("ori_question must be a string of at most 10000 characters")
@@ -1071,7 +1079,9 @@ def _normalize_compact_image_search(data: dict[str, Any], count: int) -> dict[st
     return {"sources": normalized[:count], "truncated": len(normalized) > count}
 
 
-def _format_compact_image_search(result: dict[str, Any]) -> str:
+def _format_compact_image_search(
+    result: dict[str, Any], *, include_all_image_links: bool = False
+) -> str:
     """Render the fork's bounded image-result Markdown; it is not a DSH format."""
     parts: list[str] = [EXTERNAL_WEB_CONTENT_NOTICE]
     sources = result["sources"]
@@ -1091,13 +1101,21 @@ def _format_compact_image_search(result: dict[str, Any]) -> str:
             suffix = f" — {' '.join(meta)}" if meta else ""
             lines = [f"- [{label}]({source['url']}){suffix}"]
             image = source.get("image") or {}
-            image_links: list[str] = []
-            if image.get("url"):
-                image_links.append(f"[temporary image]({image['url']})")
-            if image.get("thumbnail_url"):
-                image_links.append(f"[thumbnail]({image['thumbnail_url']})")
-            if image.get("originurl"):
-                image_links.append(f"[page image]({image['originurl']})")
+            available_links = [
+                (label, image[key])
+                for key, label in (
+                    ("url", "temporary image"),
+                    ("thumbnail_url", "thumbnail"),
+                    ("originurl", "page image"),
+                )
+                if image.get(key)
+            ]
+            if not include_all_image_links:
+                available_links = available_links[:1]
+            image_links = [
+                f"[{image_label}]({image_url})"
+                for image_label, image_url in available_links
+            ]
             if image_links:
                 image_line = "  Image: " + " · ".join(image_links)
                 if image.get("image_alt"):
@@ -1297,8 +1315,11 @@ async def deepseek_fetch(
         "调用 DeepSeek Search API 搜索图片。type=text_to_image 为以文搜图，必须提供 query，"
         "不能提供 image；type=image_to_image 为以图搜图，必须提供 image 且可附带 query。"
         "image.url 与 image.base64 必须且只能提供一个；image.region 可选，使用 0～1 的相对坐标。"
-        "默认 response_format=compact：返回带来源页、图片临时链接与摘要的 Markdown，"
+        "默认 response_format=compact：返回带来源页、一个主图片直链与摘要的 Markdown，"
         "规范化来源在 structuredContent；count 为 1～10，need_content 必须为 false。"
+        "默认每个来源只显示 image.url（缺失时依次回退 thumbnail_url、originurl）；"
+        "include_all_image_links=true 时在 Markdown 中显示全部可用图片链接，"
+        "structuredContent 始终保留全部非空图片字段。"
         "需要完整图文 content、原始字段或超过 10 条时用 response_format=raw（count 1～50）。"
         "阶段 A 只返回链接与文字，不下载图片、不读取本机图片路径、不返回 MCP 图片块；"
         "临时图片链接有效期 7 天。API Key 由服务端通过环境变量 DEEPSEEK_API_KEY 提供。"
@@ -1371,6 +1392,16 @@ async def deepseek_image_search(
             )
         ),
     ] = "compact",
+    include_all_image_links: Annotated[
+        bool,
+        Field(
+            description=(
+                "仅 compact 的模型可见 Markdown 使用：false（默认）每个来源只显示第一个可用的"
+                "图片直链（image.url、thumbnail_url、originurl）；true 显示全部可用图片链接。"
+                "不改变上游请求、structuredContent 或 raw"
+            )
+        ),
+    ] = False,
 ) -> dict[str, Any] | ToolResult:
     """搜索图片；默认返回引用链接与规范化来源，raw 保留完整上游对象。"""
     payload = _build_image_search_request(
@@ -1382,13 +1413,16 @@ async def deepseek_image_search(
         localization=localization,
         need_content=need_content,
         response_format=response_format,
+        include_all_image_links=include_all_image_links,
     )
     raw = await _request_json("/v1/tools/search", payload)
     if response_format == "raw":
         return raw
     normalized = _normalize_compact_image_search(raw, count)
     return ToolResult(
-        content=_format_compact_image_search(normalized),
+        content=_format_compact_image_search(
+            normalized, include_all_image_links=include_all_image_links
+        ),
         structured_content=normalized,
     )
 

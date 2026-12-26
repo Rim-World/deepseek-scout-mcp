@@ -160,9 +160,7 @@ def test_image_compact_is_default_projects_image_fields_and_uses_custom_markdown
             NOTICE,
             "Image sources:\n"
             "- [Example](https://example.com/a) — First line second line third (2026-12-24)\n"
-            "  Image: [temporary image](https://img.example.com/temporary-original) · "
-            "[thumbnail](https://img.example.com/temporary-thumb) · "
-            "[page image](https://img.example.com/original.png) — alt: Poster alt\n"
+            "  Image: [temporary image](https://img.example.com/temporary-original) — alt: Poster alt\n"
             "- [example.org](https://example.org/no-title) — fallback snippet\n"
             "  Image: [page image](https://img.example.org/original.png)\n"
             "- [Only alt](https://example.net/no-links)",
@@ -185,6 +183,129 @@ def test_image_compact_is_default_projects_image_fields_and_uses_custom_markdown
         "body.png",
     ):
         assert private_text not in exposed
+
+
+def test_image_compact_include_all_links_restores_full_image_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = response(
+        item(
+            summary="summary",
+            snippet="short",
+            date="2026-12-24",
+            image=image_payload(),
+        )
+    )
+    stub = install_post(monkeypatch, make_response(200, raw), make_response(200, raw))
+
+    default_result = assert_compact(invoke_text())
+    all_result = assert_compact(invoke_text(include_all_image_links=True))
+
+    expected_all = "\n\n".join(
+        [
+            NOTICE,
+            "Image sources:\n"
+            "- [Example](https://example.com/a) — summary (2026-12-24)\n"
+            "  Image: [temporary image](https://img.example.com/temporary-original) · "
+            "[thumbnail](https://img.example.com/temporary-thumb) · "
+            "[page image](https://img.example.com/original.png) — alt: Poster alt",
+            FOOTER,
+        ]
+    )
+    default_text = default_result.content[0].text
+    assert (
+        "  Image: [temporary image](https://img.example.com/temporary-original) — alt: Poster alt\n"
+        in default_text
+    )
+    assert "https://img.example.com/temporary-thumb" not in default_text
+    assert "https://img.example.com/original.png" not in default_text
+    assert all_result.content[0].text == expected_all
+    assert all_result.structured_content == default_result.structured_content
+    assert default_result.structured_content == {
+        "sources": [
+            {
+                "url": "https://example.com/a",
+                "title": "Example",
+                "snippet": "short",
+                "summary": "summary",
+                "publishedAt": "2026-12-24",
+                "image": {
+                    "url": "https://img.example.com/temporary-original",
+                    "thumbnail_url": "https://img.example.com/temporary-thumb",
+                    "originurl": "https://img.example.com/original.png",
+                    "image_alt": "Poster alt",
+                },
+            }
+        ],
+        "truncated": False,
+    }
+    assert len(stub.calls) == 2
+    for call in stub.calls:
+        assert call["json"] == {
+            "type": "text_to_image",
+            "query": "example",
+            "count": 10,
+            "need_content": False,
+        }
+
+
+@pytest.mark.parametrize(
+    ("image", "expected_link", "unexpected_links"),
+    [
+        (
+            image_payload(),
+            "[temporary image](https://img.example.com/temporary-original)",
+            ("https://img.example.com/temporary-thumb", "https://img.example.com/original.png"),
+        ),
+        (
+            image_payload(url=None),
+            "[thumbnail](https://img.example.com/temporary-thumb)",
+            ("https://img.example.com/original.png",),
+        ),
+        (
+            image_payload(url="", thumbnail_url=None),
+            "[page image](https://img.example.com/original.png)",
+            (),
+        ),
+    ],
+)
+def test_image_compact_primary_link_falls_back_in_upstream_order(
+    image: dict[str, Any],
+    expected_link: str,
+    unexpected_links: tuple[str, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = response(item(image=image))
+    install_post(monkeypatch, make_response(200, raw))
+
+    result = assert_compact(invoke_text())
+
+    text = result.content[0].text
+    assert f"  Image: {expected_link} — alt: Poster alt\n" in text
+    for url in unexpected_links:
+        assert url not in text
+    normalized_image = result.structured_content["sources"][0]["image"]
+    assert set(normalized_image) == {
+        key
+        for key in ("url", "thumbnail_url", "originurl", "image_alt")
+        if image.get(key)
+    }
+    assert normalized_image.get("image_alt") == "Poster alt"
+
+
+@pytest.mark.parametrize("value", [1, 0, "true", "false", None, [], {}])
+@pytest.mark.parametrize("response_format", ["compact", "raw"])
+def test_image_include_all_links_rejects_non_booleans_without_http(
+    value: Any,
+    response_format: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stub = install_post(monkeypatch)
+
+    with pytest.raises((ToolError, TypeError, ValueError)):
+        invoke_text(include_all_image_links=value, response_format=response_format)
+
+    assert stub.calls == []
 
 
 def test_image_compact_empty_results(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -333,6 +454,7 @@ def test_image_raw_is_untouched_passthrough_and_maps_nested_image_payload(
         count=50,
         need_content=True,
         response_format="raw",
+        include_all_image_links=True,
         ori_question="original question",
         localization="203.0.113.7",
     )

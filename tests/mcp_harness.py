@@ -311,7 +311,7 @@ class McpStdioClient(AbstractContextManager["McpStdioClient"]):
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "deepseek-scout-tests", "version": "0.2.0"},
+                "clientInfo": {"name": "deepseek-scout-tests", "version": "0.3.0"},
             },
             timeout=timeout,
         )
